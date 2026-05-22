@@ -1,0 +1,12 @@
+target/
+*.class
+
+saves/
+legacy-boss.json
+
+.idea/
+.vscode/
+*.iml
+
+.DS_Store
+Thumbs.db
