@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>World of Zuul Custom Chapter Editor</title>
+  <style>
+    :root {
+      --bg: #f4efe3;
+      --ink: #211b14;
+      --muted: #6c6255;
+      --card: #fffaf0;
+      --line: #d6c8ad;
+      --accent: #9d4f2f;
+      --accent-2: #2f6f73;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top left, #fff7df, var(--bg) 42%, #e9dcc5);
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    header {
+      padding: 32px clamp(18px, 5vw, 64px) 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0 0 8px; font-size: clamp(28px, 5vw, 54px); }
+    p { color: var(--muted); line-height: 1.55; }
+    main {
+      display: grid;
+      grid-template-columns: minmax(320px, 0.9fr) minmax(360px, 1.1fr);
+      gap: 20px;
+      padding: 22px clamp(18px, 5vw, 64px) 40px;
+    }
+    section {
+      background: color-mix(in srgb, var(--card) 88%, white);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 16px 40px rgba(63, 45, 25, 0.08);
+    }
+    label { display: block; font-weight: 700; margin: 12px 0 6px; }
+    input, textarea, select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fffdf7;
+      color: var(--ink);
+      font: inherit;
+    }
+    textarea { min-height: 80px; resize: vertical; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 16px;
+      margin: 8px 8px 0 0;
+      cursor: pointer;
+      color: white;
+      background: var(--accent);
+      font-weight: 700;
+    }
+    button.secondary { background: var(--accent-2); }
+    button.ghost { background: #81705a; }
+    .room-card {
+      border: 1px dashed var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      margin-top: 12px;
+      background: #fffdf7;
+    }
+    pre {
+      min-height: 70vh;
+      overflow: auto;
+      padding: 16px;
+      border-radius: 16px;
+      background: #211b14;
+      color: #f9ead1;
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hint { font-size: 0.92rem; color: var(--muted); }
+    .validation {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #fffdf7;
+      border: 1px solid var(--line);
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.9rem;
+    }
+    .validation.ok { color: #27623f; }
+    .validation.bad { color: #9d2f2f; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Custom Chapter Editor</h1>
+    <p>Create a data-driven chapter for <strong>World of Zuul: Uncertain Fate</strong>. Add rooms, exits, events, rewards, mini-games, endings, or a battle against a custom/legacy boss. Save the JSON into <code>custom-chapters/</code>.</p>
+  </header>
+  <main>
+    <section>
+      <h2>Chapter</h2>
+      <label>Chapter ID</label>
+      <input id="chapterId" value="my_custom_chapter">
+      <label>Title</label>
+      <input id="title" value="My Custom Chapter">
+      <label>Author</label>
+      <input id="author" value="Player">
+      <label>Start Room ID</label>
+      <input id="startRoomId" value="room_start">
+      <label>Import JSON</label>
+      <input type="file" id="importFile" accept="application/json,.json" onchange="importJson(event)">
+      <button onclick="addRoom()">Add Room</button>
+      <button class="secondary" onclick="validateAndRender()">Validate</button>
+      <button class="secondary" onclick="downloadJson()">Download JSON</button>
+      <button class="ghost" onclick="loadSample()">Load Sample</button>
+      <p class="hint">Tip: for legacy boss battles, choose event type <code>battle</code> and set enemy source to <code>legacy_boss</code>.</p>
+      <div id="validation" class="validation ok">Validation has not run yet.</div>
+      <div id="rooms"></div>
+    </section>
+    <section>
+      <h2>Generated JSON</h2>
+      <pre id="jsonPreview"></pre>
+    </section>
+  </main>
+  <script>
+    const rooms = [];
+
+    function addRoom(room = {}) {
+      rooms.push({
+        roomId: room.roomId || `room_${rooms.length + 1}`,
+        name: room.name || "New Room",
+        description: room.description || "Describe this room.",
+        exits: room.exits || {},
+        event: room.event || { type: "story", text: "A story event happens here." }
+      });
+      render();
+    }
+
+    function render() {
+      document.getElementById("rooms").innerHTML = rooms.map((room, index) => `
+        <div class="room-card">
+          <h3>Room ${index + 1}</h3>
+          <label>Room ID</label>
+          <input value="${escapeHtml(room.roomId)}" onchange="rooms[${index}].roomId=this.value; updatePreview()">
+          <label>Name</label>
+          <input value="${escapeHtml(room.name)}" onchange="rooms[${index}].name=this.value; updatePreview()">
+          <label>Description</label>
+          <textarea onchange="rooms[${index}].description=this.value; updatePreview()">${escapeHtml(room.description)}</textarea>
+          <div class="row">
+            <div>
+              <label>Exit Direction</label>
+              <input id="exitDir${index}" placeholder="north">
+            </div>
+            <div>
+              <label>Exit Target Room ID</label>
+              <input id="exitTarget${index}" placeholder="room_2">
+            </div>
+          </div>
+          <button class="ghost" onclick="addExit(${index})">Add Exit</button>
+          <p class="hint">Current exits: ${Object.entries(room.exits).map(([d,t]) => `${d} → ${t}`).join(", ") || "none"}</p>
+          <label>Event Type</label>
+          <select onchange="setEventType(${index}, this.value)">
+            ${["story", "reward", "minigame", "battle", "puzzle", "setFlag", "ending"].map(type => `<option ${room.event.type === type ? "selected" : ""}>${type}</option>`).join("")}
+          </select>
+          <label>Event Text</label>
+          <textarea onchange="rooms[${index}].event.text=this.value; updatePreview()">${escapeHtml(room.event.text || "")}</textarea>
+          <label>Item / Reward Item ID</label>
+          <input value="${escapeHtml(room.event.itemId || room.event.rewardItemId || "")}" onchange="rooms[${index}].event.itemId=this.value; rooms[${index}].event.rewardItemId=this.value; updatePreview()">
+          <label>Mini-game ID</label>
+          <input value="${escapeHtml(room.event.miniGameId || "")}" placeholder="dice_check / point_game / link_match" onchange="rooms[${index}].event.miniGameId=this.value; updatePreview()">
+          <label>Puzzle Prompt</label>
+          <textarea onchange="rooms[${index}].event.prompt=this.value; updatePreview()">${escapeHtml(room.event.prompt || "")}</textarea>
+          <label>Puzzle Answer</label>
+          <input value="${escapeHtml(room.event.answer || "")}" onchange="rooms[${index}].event.answer=this.value; updatePreview()">
+          <label>Flag</label>
+          <input value="${escapeHtml(room.event.flag || "")}" onchange="rooms[${index}].event.flag=this.value; rooms[${index}].event.value=true; updatePreview()">
+          <label>Enemy Source</label>
+          <input value="${escapeHtml(room.event.enemy?.source || "")}" placeholder="legacy_boss or blank" onchange="ensureEnemy(${index}); rooms[${index}].event.enemy.source=this.value; updatePreview()">
+          <div class="row">
+            <div><label>Enemy Name</label><input value="${escapeHtml(room.event.enemy?.name || "")}" onchange="ensureEnemy(${index}); rooms[${index}].event.enemy.name=this.value; updatePreview()"></div>
+            <div><label>Enemy HP</label><input type="number" value="${room.event.enemy?.maxHp || 60}" onchange="ensureEnemy(${index}); rooms[${index}].event.enemy.maxHp=Number(this.value); updatePreview()"></div>
+          </div>
+          <button onclick="removeRoom(${index})">Remove Room</button>
+        </div>
+      `).join("");
+      updatePreview();
+    }
+
+    function setEventType(index, type) {
+      rooms[index].event = { type, text: rooms[index].event.text || "" };
+      if (type === "battle") rooms[index].event.enemy = { name: "Custom Guardian", maxHp: 60, attack: 8, defense: 2, diceBonus: 0, traits: [] };
+      if (type === "puzzle") rooms[index].event = { type, id: `${rooms[index].roomId}_puzzle`, prompt: "What breaks the loop?", answer: "choice", caseSensitive: false, maxAttempts: 3, onSolved: [{ type: "story", text: "The lock accepts your answer." }] };
+      if (type === "setFlag") rooms[index].event = { type, flag: "custom_flag", value: true };
+      updatePreview();
+      render();
+    }
+
+    function ensureEnemy(index) {
+      rooms[index].event.enemy ||= { name: "Custom Guardian", maxHp: 60, attack: 8, defense: 2, diceBonus: 0, traits: [] };
+    }
+
+    function addExit(index) {
+      const dir = document.getElementById(`exitDir${index}`).value.trim();
+      const target = document.getElementById(`exitTarget${index}`).value.trim();
+      if (dir && target) rooms[index].exits[dir] = target;
+      render();
+    }
+
+    function removeRoom(index) {
+      rooms.splice(index, 1);
+      render();
+    }
+
+    function chapter() {
+      return {
+        chapterId: document.getElementById("chapterId").value,
+        title: document.getElementById("title").value,
+        author: document.getElementById("author").value,
+        startRoomId: document.getElementById("startRoomId").value,
+        rooms,
+        ending: {
+          successText: "You passed your own trial.",
+          failureText: "Creation is harder than escape."
+        }
+      };
+    }
+
+    function updatePreview() {
+      document.getElementById("jsonPreview").textContent = JSON.stringify(chapter(), null, 2);
+      validateAndRender(false);
+    }
+
+    function importJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          document.getElementById("chapterId").value = imported.chapterId || "";
+          document.getElementById("title").value = imported.title || "";
+          document.getElementById("author").value = imported.author || "";
+          document.getElementById("startRoomId").value = imported.startRoomId || "";
+          rooms.length = 0;
+          (imported.rooms || []).forEach(room => rooms.push({
+            roomId: room.roomId || "",
+            name: room.name || "",
+            description: room.description || "",
+            exits: room.exits || {},
+            event: room.event || { type: "story", text: "" }
+          }));
+          render();
+          validateAndRender(true);
+        } catch (error) {
+          showValidation([`ERROR INVALID_JSON\nField: file\nMessage: ${error.message}`]);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function validateAndRender(force = true) {
+      const errors = validateChapter(chapter());
+      showValidation(errors, force);
+    }
+
+    function showValidation(errors, force = true) {
+      const box = document.getElementById("validation");
+      if (!force && box.textContent === "Validation has not run yet.") return;
+      box.className = `validation ${errors.length ? "bad" : "ok"}`;
+      box.textContent = errors.length ? errors.join("\n\n") : "Validation passed.";
+    }
+
+    function validateChapter(data) {
+      const errors = [];
+      const roomIds = new Set();
+      const miniGames = new Set(["dice_check", "point_game", "link_match"]);
+      if (!data.chapterId?.trim()) errors.push("ERROR MISSING_CHAPTER_ID\nField: chapterId\nMessage: chapterId must not be empty.");
+      if (!data.startRoomId?.trim()) errors.push("ERROR MISSING_START_ROOM\nField: startRoomId\nMessage: startRoomId must not be empty.");
+      if (!Array.isArray(data.rooms) || data.rooms.length === 0) {
+        errors.push("ERROR MISSING_ROOMS\nField: rooms\nMessage: At least one room is required.");
+        return errors;
+      }
+      for (const room of data.rooms) {
+        if (!room.roomId?.trim()) {
+          errors.push("ERROR MISSING_ROOM_ID\nField: rooms.roomId\nMessage: roomId must not be empty.");
+        } else if (roomIds.has(room.roomId)) {
+          errors.push(`ERROR DUPLICATE_ROOM_ID\nRoom: ${room.roomId}\nField: roomId\nMessage: Duplicate room id.`);
+        }
+        roomIds.add(room.roomId);
+      }
+      if (!roomIds.has(data.startRoomId)) {
+        errors.push(`ERROR MISSING_START_ROOM\nField: startRoomId\nMessage: startRoomId does not exist: ${data.startRoomId}`);
+      }
+      for (const room of data.rooms) {
+        for (const [direction, target] of Object.entries(room.exits || {})) {
+          if (!roomIds.has(target)) {
+            errors.push(`ERROR INVALID_EXIT_TARGET\nRoom: ${room.roomId}\nField: exits.${direction}\nMessage: Exit points to unknown room: ${target}`);
+          }
+        }
+        validateEvent(room.event, errors, room.roomId, miniGames);
+      }
+      return errors;
+    }
+
+    function validateEvent(event, errors, roomId, miniGames) {
+      if (!event) return;
+      const validTypes = new Set(["story", "reward", "minigame", "battle", "puzzle", "setFlag", "ending"]);
+      if (!validTypes.has(event.type)) {
+        errors.push(`ERROR UNSUPPORTED_EVENT_TYPE\nRoom: ${roomId}\nField: event.type\nMessage: Unsupported event type: ${event.type}`);
+        return;
+      }
+      if (event.type === "minigame" && !miniGames.has(event.miniGameId)) {
+        errors.push(`ERROR UNREGISTERED_MINIGAME_ID\nRoom: ${roomId}\nField: event.miniGameId\nMessage: Unknown mini-game: ${event.miniGameId || ""}`);
+      }
+      if (event.type === "battle" && !event.enemy && !event.boss) {
+        errors.push(`ERROR MISSING_BOSS\nRoom: ${roomId}\nField: event.enemy\nMessage: Battle events need enemy or boss.`);
+      }
+      if (event.type === "puzzle") {
+        if (!event.id?.trim()) errors.push(`ERROR UNREGISTERED_PUZZLE_ID\nRoom: ${roomId}\nField: event.id\nMessage: Puzzle id must not be empty.`);
+        if (!event.prompt?.trim()) errors.push(`ERROR MISSING_PUZZLE_PROMPT\nRoom: ${roomId}\nField: event.prompt\nMessage: Puzzle prompt must not be empty.`);
+        if (!event.answer?.trim() && !(event.answers || []).some(answer => String(answer).trim())) {
+          errors.push(`ERROR MISSING_PUZZLE_ANSWER\nRoom: ${roomId}\nField: event.answer\nMessage: Puzzle answer or answers must be provided.`);
+        }
+      }
+      for (const nested of [...(event.onSolved || []), ...(event.onFailed || []), ...(event.onWin || []), ...(event.onLose || [])]) {
+        validateEvent(nested, errors, roomId, miniGames);
+      }
+    }
+
+    function downloadJson() {
+      const blob = new Blob([JSON.stringify(chapter(), null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${chapter().chapterId}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function loadSample() {
+      rooms.length = 0;
+      document.getElementById("chapterId").value = "visual_sample";
+      document.getElementById("title").value = "Visual Sample";
+      document.getElementById("author").value = "Editor";
+      document.getElementById("startRoomId").value = "start";
+      addRoom({ roomId: "start", name: "Start", description: "A beginning written in the editor.", exits: { east: "legacy" }, event: { type: "story", text: "The page opens." } });
+      addRoom({ roomId: "legacy", name: "Legacy Arena", description: "A saved boss waits.", exits: { west: "start" }, event: { type: "battle", enemy: { source: "legacy_boss" }, rewardItemId: "editor_sigil" } });
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#039;" }[char]));
+    }
+
+    loadSample();
+  </script>
+</body>
+</html>
