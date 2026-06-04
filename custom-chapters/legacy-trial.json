@@ -1,0 +1,52 @@
+{
+  "chapterId": "legacy_trial",
+  "title": "Trial of the Inherited Throne",
+  "author": "System",
+  "startRoomId": "legacy_gate",
+  "rooms": [
+    {
+      "roomId": "legacy_gate",
+      "name": "Legacy Gate",
+      "description": "A gate carved from the memory of a throne you refused, or inherited.",
+      "exits": {
+        "east": "legacy_arena"
+      },
+      "event": {
+        "type": "story",
+        "text": "The archive searches for the shape of a previous ruler."
+      }
+    },
+    {
+      "roomId": "legacy_arena",
+      "name": "Legacy Arena",
+      "description": "A mirror-black arena waits for the boss saved from another cycle.",
+      "exits": {
+        "west": "legacy_gate",
+        "east": "legacy_end"
+      },
+      "event": {
+        "type": "battle",
+        "enemy": {
+          "source": "legacy_boss"
+        },
+        "rewardItemId": "legacy_sigil"
+      }
+    },
+    {
+      "roomId": "legacy_end",
+      "name": "Archive Exit",
+      "description": "The archive quiets after your custom trial.",
+      "exits": {
+        "west": "legacy_arena"
+      },
+      "event": {
+        "type": "ending",
+        "text": "You survived the boss that a previous loop preserved."
+      }
+    }
+  ],
+  "ending": {
+    "successText": "The legacy trial is complete.",
+    "failureText": "The inherited throne was stronger than expected."
+  }
+}

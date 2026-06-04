@@ -1,0 +1,49 @@
+{
+  "chapterId": "my_first_chapter",
+  "title": "The First Dawn",
+  "author": "Player",
+  "startRoomId": "room_entrance",
+  "rooms": [
+    {
+      "roomId": "room_entrance",
+      "name": "Morning Entrance",
+      "description": "The first dawn after the loop touches the stone floor.",
+      "exits": {
+        "north": "room_forest"
+      },
+      "event": {
+        "type": "story",
+        "text": "You stand in a world that no longer resets."
+      }
+    },
+    {
+      "roomId": "room_forest",
+      "name": "Nameless Forest",
+      "description": "There are no fate dice here, only wind moving through leaves.",
+      "exits": {
+        "south": "room_entrance",
+        "east": "room_end"
+      },
+      "event": {
+        "type": "reward",
+        "itemId": "forest_seed"
+      }
+    },
+    {
+      "roomId": "room_end",
+      "name": "Unwritten Gate",
+      "description": "A quiet gate waits for the next chapter.",
+      "exits": {
+        "west": "room_forest"
+      },
+      "event": {
+        "type": "ending",
+        "text": "You pass the first trial you wrote yourself."
+      }
+    }
+  ],
+  "ending": {
+    "successText": "You passed the trial you wrote.",
+    "failureText": "Creation is no easier than escape."
+  }
+}
