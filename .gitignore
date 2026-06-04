@@ -10,3 +10,4 @@ legacy-boss.json
 
 .DS_Store
 Thumbs.db
+web/node_modules

@@ -6,23 +6,46 @@ import zuul.minigame.api.MiniGameResult;
 import zuul.minigame.api.MiniGameResultType;
 import zuul.minigame.api.MiniGameSession;
 import zuul.minigame.api.MiniGameStartRequest;
+import zuul.minigame.api.MiniGameViewState;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 
 public class PointMiniGameSession implements MiniGameSession {
 
     private final String sessionId = UUID.randomUUID().toString();
-    private final int targetPoint;
-    private final int maxRound;
-    private int round;
-    private int total;
+    private final MiniGameStartRequest request;
+    private final Random random;
+    private final int[] playerDice = new int[3];
+    private final int[] mirrorDice = new int[3];
+    private final boolean[] locked = new boolean[3];
+    private final int maxRerolls;
+    private int rerollsRemaining;
+    private String phase = "rolling";
     private boolean finished;
     private MiniGameResult result;
 
     public PointMiniGameSession(MiniGameStartRequest request) {
-        this.targetPoint = getIntParameter(request, "targetPoint", 21);
-        this.maxRound = getIntParameter(request, "maxRound", 5);
+        this(request, new Random());
+    }
+
+    PointMiniGameSession(MiniGameStartRequest request, Random random) {
+        this.request = request;
+        this.random = random;
+        this.maxRerolls = switch (difficulty()) {
+            case "easy" -> 3;
+            case "hard" -> 1;
+            default -> 2;
+        };
+        this.rerollsRemaining = maxRerolls;
+        rollAll(playerDice);
+        rollAll(mirrorDice);
+        mirrorStrategy();
     }
 
     @Override
@@ -31,10 +54,24 @@ public class PointMiniGameSession implements MiniGameSession {
     }
 
     @Override
+    public String getMiniGameId() {
+        return request.getMiniGameId();
+    }
+
+    @Override
+    public String getEventId() {
+        return request.getEventId();
+    }
+
+    @Override
+    public String getDifficulty() {
+        return request.getDifficulty();
+    }
+
+    @Override
     public MiniGameResponse start() {
         return new MiniGameResponse(
-                "Mirror points shimmer. Enter a number from 1 to 6 each round. Reach " + targetPoint
-                        + " in " + maxRound + " rounds without going over.",
+                "Mirror points are cast. Use 'lock 1', 'reroll', 'stand', or 'cancel'.",
                 false,
                 null,
                 Map.of("sessionId", sessionId)
@@ -43,58 +80,162 @@ public class PointMiniGameSession implements MiniGameSession {
 
     @Override
     public MiniGameResponse handleMessage(MiniGameMessage message) {
-        if ("cancel".equalsIgnoreCase(message.getContent())) {
-            return finish(MiniGameResultType.CANCELLED, "You break eye contact with the mirror.");
+        String content = message.getContent() == null ? "" : message.getContent().trim().toLowerCase(Locale.ROOT);
+        if ("cancel".equals(content)) {
+            result = new MiniGameResult(MiniGameResultType.CANCELLED, 0, resultData());
+            phase = "cancelled";
+            finished = true;
+            return new MiniGameResponse("You break eye contact with the mirror.", true, result, Map.of("sessionId", sessionId));
         }
-
-        int value;
-        try {
-            value = Integer.parseInt(message.getContent().trim());
-        } catch (NumberFormatException ex) {
-            return new MiniGameResponse("Enter a number from 1 to 6.", false, null, Map.of("sessionId", sessionId));
+        if ("stand".equals(content) || "finish".equals(content)) {
+            return finish();
         }
-
-        if (value < 1 || value > 6) {
-            return new MiniGameResponse("The mirror accepts only numbers from 1 to 6.", false, null, Map.of("sessionId", sessionId));
+        if (content.startsWith("lock") || "toggleLock".equals(content)) {
+            Integer index = indexFrom(message, content);
+            if (index == null || index < 0 || index >= locked.length) {
+                return status("Choose a die to lock: 1, 2, or 3.");
+            }
+            locked[index] = !locked[index];
+            return status("Die " + (index + 1) + (locked[index] ? " locks into the mirror." : " is released."));
         }
-
-        round++;
-        total += value;
-
-        if (total > targetPoint) {
-            return finish(MiniGameResultType.FAILURE, "The mirror cracks. Total " + total + " exceeds " + targetPoint + ".");
+        if ("reroll".equals(content) || "roll".equals(content)) {
+            if (rerollsRemaining <= 0) {
+                return status("No rerolls remain. Stand to judge the mirror.");
+            }
+            for (int i = 0; i < playerDice.length; i++) {
+                if (!locked[i]) {
+                    playerDice[i] = rollDie();
+                }
+            }
+            rerollsRemaining--;
+            mirrorStrategy();
+            return status("The unlocked dice tumble again.");
         }
+        return status("Use lock, reroll, stand, or cancel.");
+    }
 
-        if (total == targetPoint) {
-            MiniGameResultType type = round <= 4 ? MiniGameResultType.GREAT_SUCCESS : MiniGameResultType.SUCCESS;
-            return finish(type, "The mirror locks into perfect symmetry at " + total + ".");
+    private MiniGameResponse finish() {
+        int lead = playerTotal() - mirrorTotal();
+        MiniGameResultType type;
+        if (lead >= 4) {
+            type = MiniGameResultType.GREAT_SUCCESS;
+        } else if (lead >= 1) {
+            type = MiniGameResultType.SUCCESS;
+        } else if (lead == 0) {
+            type = MiniGameResultType.PARTIAL_SUCCESS;
+        } else {
+            type = MiniGameResultType.FAILURE;
         }
-
-        if (round >= maxRound) {
-            MiniGameResultType type = targetPoint - total <= 2 ? MiniGameResultType.PARTIAL_SUCCESS : MiniGameResultType.FAILURE;
-            return finish(type, "Time runs out at " + total + "/" + targetPoint + ".");
-        }
-
+        result = new MiniGameResult(type, playerTotal(), resultData());
+        phase = "result";
+        finished = true;
         return new MiniGameResponse(
-                "Current total: " + total + "/" + targetPoint + ". Round " + (round + 1) + " of " + maxRound + ".",
-                false,
-                null,
-                Map.of("sessionId", sessionId, "total", total)
+                "Your points: " + playerTotal() + ". Mirror points: " + mirrorTotal() + ". Result: " + type + ".",
+                true,
+                result,
+                Map.of("sessionId", sessionId)
         );
     }
 
-    private MiniGameResponse finish(MiniGameResultType type, String text) {
-        result = new MiniGameResult(type, total, Map.of("total", total, "targetPoint", targetPoint, "round", round));
-        finished = true;
-        return new MiniGameResponse(text + " Result: " + type + ".", true, result, Map.of("sessionId", sessionId));
+    private MiniGameResponse status(String text) {
+        return new MiniGameResponse(text, false, null, Map.of("sessionId", sessionId, "state", viewState().state()));
     }
 
-    private int getIntParameter(MiniGameStartRequest request, String key, int defaultValue) {
-        Object value = request.getParameters().get(key);
-        if (value instanceof Number number) {
+    private Integer indexFrom(MiniGameMessage message, String content) {
+        Object index = message.getPayload().get("index");
+        if (index instanceof Number number) {
             return number.intValue();
         }
-        return defaultValue;
+        String[] parts = content.split("\\s+");
+        if (parts.length > 1) {
+            try {
+                return Integer.parseInt(parts[1]) - 1;
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private void mirrorStrategy() {
+        if ("easy".equals(difficulty())) {
+            return;
+        }
+        int improvements = "hard".equals(difficulty()) ? 3 : 1;
+        for (int i = 0; i < improvements; i++) {
+            int lowest = lowestMirrorDieIndex();
+            if (mirrorDice[lowest] < ("hard".equals(difficulty()) ? 5 : 4)) {
+                mirrorDice[lowest] = Math.max(mirrorDice[lowest], rollDie());
+            }
+        }
+    }
+
+    private int lowestMirrorDieIndex() {
+        int lowest = 0;
+        for (int i = 1; i < mirrorDice.length; i++) {
+            if (mirrorDice[i] < mirrorDice[lowest]) {
+                lowest = i;
+            }
+        }
+        return lowest;
+    }
+
+    private void rollAll(int[] dice) {
+        for (int i = 0; i < dice.length; i++) {
+            dice[i] = rollDie();
+        }
+    }
+
+    private int rollDie() {
+        return random.nextInt(6) + 1;
+    }
+
+    private int playerTotal() {
+        return Arrays.stream(playerDice).sum();
+    }
+
+    private int mirrorTotal() {
+        return Arrays.stream(mirrorDice).sum();
+    }
+
+    private Map<String, Object> resultData() {
+        int lead = playerTotal() - mirrorTotal();
+        return Map.of(
+                "playerDice", diceList(playerDice),
+                "mirrorDice", diceList(mirrorDice),
+                "locked", List.of(locked[0], locked[1], locked[2]),
+                "playerTotal", playerTotal(),
+                "mirrorTotal", mirrorTotal(),
+                "lead", lead,
+                "rerollsRemaining", rerollsRemaining,
+                "maxRerolls", maxRerolls
+        );
+    }
+
+    private List<Integer> diceList(int[] dice) {
+        List<Integer> values = new ArrayList<>();
+        for (int value : dice) {
+            values.add(value);
+        }
+        return values;
+    }
+
+    private String difficulty() {
+        return request.getDifficulty() == null ? "normal" : request.getDifficulty().toLowerCase(Locale.ROOT);
+    }
+
+    @Override
+    public MiniGameViewState viewState() {
+        List<String> actions = finished ? List.of() : List.of("lock", "reroll", "stand", "cancel");
+        return new MiniGameViewState(
+                request.getMiniGameId(),
+                request.getEventId(),
+                request.getDifficulty(),
+                phase,
+                actions,
+                resultData(),
+                null
+        );
     }
 
     @Override

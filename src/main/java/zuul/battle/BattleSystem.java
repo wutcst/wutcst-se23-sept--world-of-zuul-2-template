@@ -30,12 +30,24 @@ public class BattleSystem {
         }
         incomingDamage = Math.max(1, incomingDamage);
 
-        player.damage(incomingDamage);
-        boolean playerWon = player.isAlive() && playerDamage * 8 >= boss.getHealth();
+        int turns = 0;
+        while (player.isAlive() && boss.isAlive()) {
+            turns++;
+            boss.damage(playerDamage);
+            if (!boss.isAlive()) {
+                break;
+            }
+            player.damage(incomingDamage);
+        }
+
+        boolean playerWon = player.isAlive() && !boss.isAlive();
         String text = "Final battle against " + boss.getName()
                 + ". Active boss traits: " + boss.describeTraits()
-                + ". You deal " + (playerDamage * 8)
-                + " projected damage and take " + incomingDamage + " damage.";
+                + ". The fight lasts " + turns + " turns"
+                + ". You deal " + playerDamage + " damage per turn"
+                + " and take " + incomingDamage + " damage per counterattack"
+                + ". Final HP: " + player.getName() + " " + player.getHealth()
+                + ", " + boss.getName() + " " + boss.getHealth() + ".";
         text += playerWon ? " Zuul falls." : " Zuul endures.";
         return new CombatResult(playerWon, text);
     }

@@ -50,9 +50,15 @@ import java.util.stream.Collectors;
 public class GameFactory {
 
     public Game createGame() {
-        GameInput input = new ConsoleInput();
-        GameOutput output = new ConsoleOutput();
+        return createGame(new ConsoleInput(), new ConsoleOutput());
+    }
 
+    public Game createGame(GameInput input, GameOutput output) {
+        return createGame(input, output, Path.of("saves"), Path.of("legacy-boss.json"), Path.of("custom-chapters"));
+    }
+
+    public Game createGame(GameInput input, GameOutput output, Path saveDirectory,
+                           Path legacyBossPath, Path customChapterDirectory) {
         MiniGameRegistry registry = new MiniGameRegistry();
         registry.register(new DiceMiniGame());
         registry.register(new PointMiniGame());
@@ -62,9 +68,9 @@ public class GameFactory {
         MiniGameBridge miniGameBridge = new MiniGameBridge(registry, new MiniGameSessionManager());
         EventEngine eventEngine = createEventEngine(miniGameBridge);
         PuzzleEngine puzzleEngine = createPuzzleEngine();
-        LegacyBossArchive legacyBossArchive = new LegacyBossArchive(Path.of("legacy-boss.json"));
-        CustomChapterService customChapterService = createCustomChapterService(registry, legacyBossArchive);
-        SaveService saveService = new SaveService(Path.of("saves"));
+        LegacyBossArchive legacyBossArchive = new LegacyBossArchive(legacyBossPath);
+        CustomChapterService customChapterService = createCustomChapterService(registry, legacyBossArchive, customChapterDirectory);
+        SaveService saveService = new SaveService(saveDirectory);
         StoryTextProvider storyTextProvider = new StoryTextProvider();
 
         WorldMap worldMap = new RoomFactory(storyTextProvider).createWorld();
@@ -92,7 +98,8 @@ public class GameFactory {
         );
     }
 
-    private CustomChapterService createCustomChapterService(MiniGameRegistry registry, LegacyBossArchive legacyBossArchive) {
+    private CustomChapterService createCustomChapterService(MiniGameRegistry registry, LegacyBossArchive legacyBossArchive,
+                                                            Path customChapterDirectory) {
         Set<String> miniGameIds = registry.getModules().stream()
                 .map(module -> module.getDescriptor().getId())
                 .collect(Collectors.toSet());
@@ -100,7 +107,7 @@ public class GameFactory {
                 .map(item -> item.getId())
                 .collect(Collectors.toSet());
         return new CustomChapterService(
-                Path.of("custom-chapters"),
+                customChapterDirectory,
                 new CustomChapterLoader(),
                 new CustomChapterValidator(miniGameIds, itemIds),
                 new CustomWorldBuilder(),
@@ -149,7 +156,7 @@ public class GameFactory {
                 "garden_link_event",
                 "link_match",
                 "normal",
-                Map.of("pairs", 3),
+                Map.of("size", 6, "durationSeconds", 90),
                 miniGameBridge
         ));
         eventEngine.register(new WorldFlagEvent(

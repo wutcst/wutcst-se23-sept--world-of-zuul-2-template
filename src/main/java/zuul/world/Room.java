@@ -38,7 +38,7 @@ public class Room {
     }
 
     public String describe(boolean puzzleSolved) {
-        String text = puzzleSolved && solvedDescription != null ? solvedDescription : description;
+        String text = getDescription(puzzleSolved);
         String exitText = exits.keySet().stream()
                 .map(direction -> direction.name().toLowerCase())
                 .sorted()
@@ -52,6 +52,10 @@ public class Room {
 
     public String getName() {
         return name;
+    }
+
+    public String getDescription(boolean puzzleSolved) {
+        return puzzleSolved && solvedDescription != null ? solvedDescription : description;
     }
 
     public String getEventId() {

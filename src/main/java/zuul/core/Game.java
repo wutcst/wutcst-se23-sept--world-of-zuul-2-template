@@ -18,6 +18,8 @@ import zuul.item.CraftingSystem;
 import zuul.minigame.api.MiniGameMessage;
 import zuul.minigame.api.MiniGameMessageType;
 import zuul.minigame.api.MiniGameResponse;
+import zuul.minigame.api.MiniGameResultType;
+import zuul.minigame.api.MiniGameViewState;
 import zuul.minigame.bridge.MiniGameBridge;
 import zuul.puzzle.PuzzleEngine;
 import zuul.puzzle.PuzzleResult;
@@ -81,9 +83,11 @@ public class Game {
         if (context.getPhase() == GamePhase.MAIN_MENU) {
             handleMenuInput(line);
         } else if (context.hasActiveMiniGame()) {
-            handleMiniGameInput(line);
+            handleMiniGameInput(line, Map.of());
         } else if (context.hasActiveCustomBattle()) {
             handleCustomBattleCommand(commandParser.parse(line));
+        } else if (context.hasPendingMiniGameOutcome()) {
+            handlePendingMiniGameOutcome(commandParser.parse(line));
         } else {
             Command command = commandParser.parse(line);
             if (context.getPhase() == GamePhase.LEGACY_BOSS_ARCHIVE
@@ -121,7 +125,7 @@ public class Game {
             case "archive" -> archive(command.getArgument());
             case "back", "menu" -> back();
             case "save" -> output.println(saveService.save(command.getArgument(), context));
-            case "load" -> output.println(saveService.load(command.getArgument(), context));
+            case "load" -> load(command.getArgument());
             case "saves" -> output.println(saveService.listSaves());
             case "delete" -> delete(command.getArgument());
             case "reset" -> output.println(saveService.resetSaves());
@@ -130,6 +134,7 @@ public class Game {
             case "craft" -> craft(command.getArgument());
             case "help" -> output.println(helpText());
             case "quit" -> {
+                rollbackInterruptedRoomEvent();
                 over = true;
                 output.println("You step away from Zuul, for now.");
             }
@@ -235,13 +240,27 @@ public class Game {
             return;
         }
 
+        Room previousRoom = context.getCurrentRoom();
         context.setCurrentRoom(nextRoom);
         output.println(describeCurrentRoom());
-        EventResult result = eventEngine.triggerRoomEvent(context);
-        printEventResult(result);
+        String eventId = nextRoom.getEventId();
+        if (eventId != null && !context.getWorldState().getBoolean("event_completed." + eventId)) {
+            context.startRoomEvent(nextRoom.getId(), eventId, previousRoom.getId());
+        }
+        try {
+            EventResult result = eventEngine.triggerRoomEvent(context);
+            printEventResult(result);
+        } catch (RuntimeException ex) {
+            context.rollbackActiveRoomEvent();
+            output.println("Room event failed and progress was rolled back: " + ex.getMessage());
+        }
     }
 
     private boolean canMove(Direction direction) {
+        if (context.hasUnresolvedRoomEvent()) {
+            output.println("Finish the current room event before leaving.");
+            return false;
+        }
         String roomId = context.getCurrentRoom().getId();
         if ("rune_floor".equals(roomId) && direction == Direction.SOUTH
                 && !context.getWorldState().getBoolean("altar_gate_open")) {
@@ -256,20 +275,76 @@ public class Game {
         return true;
     }
 
-    private void handleMiniGameInput(String inputLine) {
+    public void handleMiniGameInput(String inputLine, Map<String, Object> payload) {
         MiniGameMessage message = new MiniGameMessage(
                 context.getActiveMiniGameSessionId(),
                 MiniGameMessageType.USER_INPUT,
                 inputLine,
-                Map.of()
+                payload == null ? Map.of() : payload
         );
         MiniGameResponse response = miniGameBridge.dispatch(message);
         output.println(response.getText());
         if (response.isFinished()) {
-            String eventId = context.getActiveEventId();
-            context.clearActiveMiniGame();
-            output.println(eventEngine.applyMiniGameResult(eventId, response.getResult(), context));
+            applyFinishedMiniGame(response);
         }
+    }
+
+    public void refreshMiniGame() {
+        if (!context.hasActiveMiniGame()) {
+            return;
+        }
+        MiniGameResponse response = miniGameBridge.refresh(context.getActiveMiniGameSessionId());
+        if (response != null && response.isFinished()) {
+            output.println(response.getText());
+            applyFinishedMiniGame(response);
+        }
+    }
+
+    private void applyFinishedMiniGame(MiniGameResponse response) {
+        String eventId = context.getActiveEventId();
+        String miniGameId = context.getActiveMiniGameId();
+        String difficulty = context.getActiveMiniGameDifficulty();
+        context.clearActiveMiniGame();
+        if (response.getResult() == null || response.getResult().getType() == MiniGameResultType.CANCELLED) {
+            rollbackInterruptedRoomEvent();
+            return;
+        }
+        String resolutionText = eventEngine.applyMiniGameResult(eventId, response.getResult(), context);
+        context.setPendingMiniGameOutcome(miniGameId, eventId, difficulty, response.getResult(), resolutionText);
+        output.println(resolutionText);
+    }
+
+    public void acknowledgePendingMiniGameOutcome() {
+        if (!context.hasPendingMiniGameOutcome()) {
+            return;
+        }
+        GameContext.PendingMiniGameOutcome outcome = context.getPendingMiniGameOutcome();
+        eventEngine.completeEvent(outcome.eventId(), context);
+        context.clearPendingMiniGameOutcome();
+    }
+
+    private void handlePendingMiniGameOutcome(Command command) {
+        switch (command.getVerb()) {
+            case "ack", "confirm", "continue" -> {
+                acknowledgePendingMiniGameOutcome();
+                output.println("Event complete.");
+            }
+            case "status" -> output.println(context.getPlayer().describeStatus());
+            case "inventory" -> output.println(context.getPlayer().getInventory().describe());
+            case "quit" -> {
+                rollbackInterruptedRoomEvent();
+                over = true;
+                output.println("You step away from Zuul, for now.");
+            }
+            default -> output.println("Confirm the event result before leaving: type `confirm`.");
+        }
+    }
+
+    public MiniGameViewState getActiveMiniGameViewState() {
+        if (!context.hasActiveMiniGame()) {
+            return null;
+        }
+        return miniGameBridge.viewState(context.getActiveMiniGameSessionId());
     }
 
     private void craft(String argument) {
@@ -306,6 +381,7 @@ public class Game {
             return;
         }
 
+        GameContext.EventCheckpoint checkpoint = context.captureEventCheckpoint();
         PuzzleResult result = puzzleEngine.attemptCurrentPuzzle(argument, context);
         output.println(result.getMessage());
         if (result.getType() == PuzzleResultType.SOLVED && context.getCurrentRoom().getPuzzleId() != null) {
@@ -313,6 +389,7 @@ public class Game {
         }
         Object startEventId = result.getData().get("startEventId");
         if (startEventId instanceof String eventId) {
+            context.startRoomEvent(context.getCurrentRoom().getId(), eventId, context.getCurrentRoom().getId(), checkpoint);
             printEventResult(eventEngine.trigger(eventId, context));
         }
     }
@@ -424,6 +501,7 @@ public class Game {
         }
 
         FinalChoiceResult result = finalChoiceResolver.resolve(selected.getType(), context);
+        context.getWorldState().setBoolean("ending." + selected.getType().getId(), true);
         context.clearActiveFinalChoices();
         output.println(result.getText());
         saveService.saveProfileFromContext(context);
@@ -432,6 +510,9 @@ public class Game {
         }
         if (result.isGameCompleted()) {
             over = true;
+        }
+        if (context.getActiveRoomEventId() != null) {
+            eventEngine.completeEvent(context.getActiveRoomEventId(), context);
         }
     }
 
@@ -552,8 +633,17 @@ public class Game {
     }
 
     private void back() {
+        rollbackInterruptedRoomEvent();
         context.setPhase(GamePhase.MAIN_MENU);
         output.println(mainMenuText());
+    }
+
+    private void load(String saveId) {
+        if (context.hasUnresolvedRoomEvent()) {
+            output.println("Load blocked: finish or abandon the current room event first.");
+            return;
+        }
+        output.println(saveService.load(saveId, context));
     }
 
     private void answerCustomPuzzle(String argument) {
@@ -576,6 +666,7 @@ public class Game {
             context.getWorldState().setBoolean("custom.puzzle.solved." + puzzleId, true);
             context.clearActiveCustomPuzzle();
             String followUp = customChapterService.getEventExecutor().execute(puzzle.getOnSolved(), context);
+            eventEngine.completeEvent(state.getEventId(), context);
             output.println("Puzzle solved." + (followUp.isBlank() ? "" : "\n" + followUp));
             saveService.save("autosave", context);
             return;
@@ -585,6 +676,7 @@ public class Game {
         if (maxAttempts != null && attempts >= maxAttempts) {
             context.clearActiveCustomPuzzle();
             String followUp = customChapterService.getEventExecutor().execute(puzzle.getOnFailed(), context);
+            eventEngine.completeEvent(state.getEventId(), context);
             output.println("Puzzle failed." + (followUp.isBlank() ? "" : "\n" + followUp));
             return;
         }
@@ -603,6 +695,7 @@ public class Game {
         }
         String followUp = customChapterService.getEventExecutor().execute(state.getPuzzle().getOnFailed(), context);
         context.clearActiveCustomPuzzle();
+        eventEngine.completeEvent(state.getEventId(), context);
         output.println("Puzzle skipped." + (followUp.isBlank() ? "" : "\n" + followUp));
     }
 
@@ -623,6 +716,7 @@ public class Game {
             case "roll" -> {
                 int roll = ThreadLocalRandom.current().nextInt(1, 7);
                 battle.setRolledBonus(Math.max(0, roll - 3));
+                battle.setLastAction("roll");
                 output.println("You roll " + roll + ". Attack bonus for this turn: +" + battle.getRolledBonus() + ".");
             }
             case "use" -> customBattleUse(command.getArgument(), battle);
@@ -630,11 +724,12 @@ public class Game {
             case "inventory" -> output.println(context.getPlayer().getInventory().describe());
             case "save" -> output.println(saveService.save(command.getArgument(), context));
             case "flee" -> {
-                context.clearActiveCustomBattle();
+                rollbackInterruptedRoomEvent();
                 output.println("You flee the custom battle.");
             }
             case "help" -> output.println("Battle commands: attack, defend, roll, use <item>, status, flee.");
             case "quit" -> {
+                rollbackInterruptedRoomEvent();
                 over = true;
                 output.println("You step away from Zuul, for now.");
             }
@@ -737,6 +832,7 @@ public class Game {
             customChapterService.getLegacyBossArchive().archiveEnemy(battle.getEnemy(), "custom_battle");
             String followUp = customChapterService.getEventExecutor().execute(battle.getOnWin(), context);
             context.clearActiveCustomBattle();
+            eventEngine.completeEvent(battle.getEventId(), context);
             output.println("Battle won." + (followUp.isBlank() ? "" : "\n" + followUp));
             saveService.save("autosave", context);
             return true;
@@ -744,6 +840,7 @@ public class Game {
         if (!context.getPlayer().isAlive()) {
             String followUp = customChapterService.getEventExecutor().execute(battle.getOnLose(), context);
             context.clearActiveCustomBattle();
+            eventEngine.completeEvent(battle.getEventId(), context);
             output.println("Battle lost." + (followUp.isBlank() ? "" : "\n" + followUp));
             over = true;
             return true;
@@ -766,6 +863,13 @@ public class Game {
         }
         if (result.getType() == EventResultType.GAME_COMPLETED) {
             over = true;
+        }
+    }
+
+    private void rollbackInterruptedRoomEvent() {
+        if (context.hasUnresolvedRoomEvent()) {
+            context.rollbackActiveRoomEvent();
+            output.println("Current room event interrupted. Progress was rolled back.");
         }
     }
 
@@ -809,5 +913,13 @@ public class Game {
 
     public boolean isOver() {
         return over;
+    }
+
+    public GameContext getContext() {
+        return context;
+    }
+
+    public SaveService getSaveService() {
+        return saveService;
     }
 }

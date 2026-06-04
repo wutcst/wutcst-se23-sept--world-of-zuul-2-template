@@ -50,4 +50,12 @@ public class Boss {
     public int getHealth() {
         return health;
     }
+
+    public void damage(int amount) {
+        health = Math.max(0, health - Math.max(0, amount));
+    }
+
+    public boolean isAlive() {
+        return health > 0;
+    }
 }

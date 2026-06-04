@@ -1,0 +1,116 @@
+{
+  "brand.subtitle": "UNCERTAIN FATE",
+  "menu.new": "NEW GAME",
+  "menu.continue": "CONTINUE",
+  "menu.chapters": "CHAPTERS",
+  "menu.archive": "LEGACY ARCHIVE",
+  "menu.settings": "SETTINGS",
+  "menu.quit": "QUIT",
+  "menu.autosave": "Fate Hall · Autosave",
+  "action.look": "LOOK",
+  "action.inspect": "INSPECT",
+  "action.inventory": "INVENTORY",
+  "action.map": "MAP",
+  "action.clues": "CLUES",
+  "action.status": "STATUS",
+  "action.save": "SAVE",
+  "action.load": "LOAD",
+  "action.delete": "DELETE",
+  "action.close": "CLOSE",
+  "action.attack": "ATTACK",
+  "action.defend": "DEFEND",
+  "action.roll": "ROLL",
+  "action.use": "USE ITEM",
+  "action.flee": "FLEE",
+  "action.confirm": "CONFIRM CHOICE",
+  "action.back": "BACK",
+  "action.backToMenu": "BACK TO MAIN MENU",
+  "label.eventLog": "EVENT LOG",
+  "label.worldMap": "WORLD MAP",
+  "label.keyItems": "KEY ITEMS",
+  "label.noItems": "Inventory is empty.",
+  "label.noClues": "No clues recorded yet.",
+  "label.noSaves": "No saves yet.",
+  "label.saveSlot": "autosave",
+  "label.phase": "PHASE",
+  "label.locked": "LOCKED",
+  "label.available": "AVAILABLE",
+  "overlay.inventory": "INVENTORY",
+  "overlay.map": "MAP",
+  "overlay.clues": "CLUES",
+  "overlay.status": "STATUS",
+  "overlay.saves": "SAVES",
+  "room.fate_hall.name": "Fate Hall",
+  "room.fate_hall.description": "A broken map lies under a hanging fate die. Paths branch toward memory, order, and soul.",
+  "room.memory_library.name": "Memory Library",
+  "room.memory_library.description": "Forbidden books whisper: the first number hides in fate.",
+  "room.broken_shelf.name": "Broken Shelf",
+  "room.broken_shelf.description": "A damaged shelf hides loose pages and a truth Zuul tried to bury.",
+  "room.mirror_corridor.name": "Mirror Corridor",
+  "room.mirror_corridor.description": "Mirrors line the hall. The door reads: do not seek the largest number, arrive exactly.",
+  "room.broken_mirror_room.name": "Broken Mirror Room",
+  "room.broken_mirror_room.description": "A failed reflection waits here, proving that failure can open another door.",
+  "room.rune_floor.name": "Rune Floor",
+  "room.rune_floor.description": "Four runes glow: north=1, east=2, west=5, south=6.",
+  "room.order_altar.name": "Order Altar",
+  "room.order_altar.description": "Two stone dice rest beneath a cracked skylight. The altar waits for order.",
+  "room.material_storage.name": "Material Storage",
+  "room.material_storage.description": "Dusty crates hold a broken bell and silver thread.",
+  "room.soul_garden.name": "Soul Garden",
+  "room.soul_garden.description": "Runes bloom among black vines and silver moss.",
+  "room.whisper_pool.name": "Whisper Pool",
+  "room.whisper_pool.description": "The water whispers that a bell needs form, soul, and binding.",
+  "room.alchemy_workshop.name": "Alchemy Workshop",
+  "room.alchemy_workshop.description": "Tools, scraps, and a half-finished soul bell wait here.",
+  "room.triple_seal_gate.name": "Triple Seal Gate",
+  "room.triple_seal_gate.description": "Three locks ask for memory, order, and soul, but broken fate may also pass.",
+  "room.zuul_throne.name": "Zuul Throne",
+  "room.zuul_throne.description": "The Zuul Overlord stands before the corrupted fate core.",
+  "puzzle.mirror.prompt": "The mirror asks for the exact number.",
+  "puzzle.rune.prompt": "Choose the four-rune sequence.",
+  "puzzle.bell.prompt": "Complete the soul bell formula.",
+  "puzzle.seal.prompt": "Test the three seals.",
+  "puzzle.generic.prompt": "Choose an answer.",
+  "minigame.point_game": "POINT BINDING",
+  "minigame.dice_check": "DOUBLE DICE CHECK",
+  "minigame.link_match": "RUNE LINK MATCH",
+  "choice.sit_on_throne": "SIT ON THE THRONE",
+  "choice.question_core": "QUESTION THE FATE CORE",
+  "choice.refuse_throne": "REFUSE THE THRONE",
+  "choice.break_core": "BREAK THE CORE SHELL",
+  "choice.call_uncertain_self": "CALL THE UNCERTAIN SELF",
+  "choice.write_own_chapter": "WRITE YOUR OWN CHAPTER"
+  ,"item.blank_dice": "Blank Dice"
+  ,"item.savebreaker_key": "Savebreaker Key"
+  ,"item.nameless_badge": "Nameless Badge"
+  ,"item.pure_seed": "Pure Seed"
+  ,"item.throne_fragment": "Throne Fragment"
+  ,"item.soul_bell": "Soul Bell"
+  ,"item.broken_bell": "Broken Bell"
+  ,"item.soul_flower": "Soul Flower"
+  ,"item.silver_thread": "Silver Thread"
+  ,"item.mirror_shard": "Mirror Shard"
+  ,"item.glass_fragment": "Glass Fragment"
+  ,"item.purified_ash": "Purified Ash"
+  ,"item.withered_flower": "Withered Flower"
+  ,"item.library_note": "Library Note"
+  ,"item.rune_clue": "Rune Clue"
+  ,"item.formula_note": "Formula Note"
+  ,"item.boss_truth": "Boss Truth"
+  ,"item.legacy_sigil": "Legacy Sigil"
+  ,"item.forest_seed": "Forest Seed"
+  ,"ending.sit_on_throne.title": "THRONED FATE"
+  ,"ending.sit_on_throne.description": "You sit on the throne. Another challenger's footsteps already echo in Fate Hall while black mist binds your hands to the armrests. The loop continues."
+  ,"ending.question_core.title": "DEFIANT FATE"
+  ,"ending.question_core.description": "You question the Fate Core. Your first act of doubt becomes a wedge against the old rules. The loop survives, but it has been wounded."
+  ,"ending.refuse_throne.title": "NAMELESS FATE"
+  ,"ending.refuse_throne.description": "You refuse the throne and the name it would give you. The Fate Core loses its next ruler."
+  ,"ending.break_core.title": "FRACTURED FATE"
+  ,"ending.break_core.description": "You crack the Core shell. The old rules can no longer fully heal themselves; destiny carries an irreversible fracture."
+  ,"ending.call_uncertain_self.title": "TRUE FATE"
+  ,"ending.call_uncertain_self.description": "You call the other self from the center of the loop and refuse to become it again. The reflection fades. The Core is finally silent."
+  ,"ending.write_own_chapter.title": "WRITE YOUR OWN CHAPTER"
+  ,"ending.write_own_chapter.description": "The dice stop turning, the mirrors stop imitating, and nameless books close across the library. Zuul did not need a new king. It needed someone willing to end the loop."
+  ,"error.action.typeRequired": "Action type is required."
+  ,"error.action.notAllowed": "That action is not allowed during the current phase."
+}

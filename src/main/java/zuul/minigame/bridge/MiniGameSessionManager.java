@@ -21,6 +21,10 @@ public class MiniGameSessionManager {
         return session;
     }
 
+    public MiniGameSession findSession(String sessionId) {
+        return sessions.get(sessionId);
+    }
+
     public boolean hasSession(String sessionId) {
         return sessions.containsKey(sessionId);
     }

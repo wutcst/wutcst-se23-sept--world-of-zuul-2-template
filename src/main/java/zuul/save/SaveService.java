@@ -27,6 +27,9 @@ public class SaveService {
 
     public String save(String saveId, GameContext context) {
         String normalized = normalizeSaveId(saveId);
+        if (context.hasUnresolvedRoomEvent()) {
+            return "Save blocked: finish the current room event before saving.";
+        }
         try {
             Files.createDirectories(saveDirectory);
             objectMapper.writeValue(saveDirectory.resolve(normalized + ".json").toFile(), snapshot(context));
@@ -60,7 +63,11 @@ public class SaveService {
             context.clearActiveMiniGame();
             context.clearActiveCustomBattle();
             context.clearActiveCustomPuzzle();
-            if (data.isCustomBattleActive() && data.getCustomBattleEnemy() != null) {
+            context.clearActiveRoomEvent();
+            if (data.isCustomBattleActive()
+                    && data.getCustomBattleEnemy() != null
+                    && data.getCustomBattleEnemy().getMaxHp() > 0
+                    && data.getCustomBattleEnemyHp() > 0) {
                 CustomBattleState battle = new CustomBattleState(
                         data.getCustomBattleEventId(),
                         data.getCustomBattleEnemy(),
@@ -83,21 +90,25 @@ public class SaveService {
     }
 
     public String listSaves() {
-        if (!Files.isDirectory(saveDirectory)) {
+        List<String> saves = listSaveIds();
+        if (saves.isEmpty()) {
             return "No saves found.";
         }
+        return "Saves:\n- " + String.join("\n- ", saves);
+    }
+
+    public List<String> listSaveIds() {
+        if (!Files.isDirectory(saveDirectory)) {
+            return List.of();
+        }
         try {
-            List<String> saves = saveFiles()
+            return saveFiles()
                     .map(path -> path.getFileName().toString().replaceFirst("\\.json$", ""))
                     .filter(name -> !"profile".equals(name))
                     .sorted()
                     .toList();
-            if (saves.isEmpty()) {
-                return "No saves found.";
-            }
-            return "Saves:\n- " + String.join("\n- ", saves);
         } catch (IOException ex) {
-            return "Unable to list saves: " + ex.getMessage();
+            return List.of();
         }
     }
 

@@ -42,4 +42,16 @@ class SaveServiceTest {
         assertTrue(player.getInventory().contains("blank_dice"));
         assertTrue(worldState.getBoolean("creator_mode_unlocked"));
     }
+
+    @Test
+    void refusesToSaveUnresolvedRoomEvent() {
+        Room start = new Room("start", "Start", "Start");
+        WorldMap worldMap = new WorldMap(start);
+        GameContext context = new GameContext(new Player("Tester", 20), worldMap, start, new WorldState());
+        context.startRoomEvent("start", "pending_event", "start");
+
+        String result = new SaveService(tempDir).save("slot1", context);
+
+        assertEquals("Save blocked: finish the current room event before saving.", result);
+    }
 }

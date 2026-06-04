@@ -1,6 +1,7 @@
 package zuul.world;
 
 import java.util.HashMap;
+import java.util.Collections;
 import java.util.Map;
 
 public class WorldMap {
@@ -23,5 +24,9 @@ public class WorldMap {
 
     public Room getStartRoom() {
         return startRoom;
+    }
+
+    public Map<String, Room> getRooms() {
+        return Collections.unmodifiableMap(rooms);
     }
 }

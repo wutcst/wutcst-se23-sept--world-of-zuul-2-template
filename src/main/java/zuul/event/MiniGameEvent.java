@@ -34,7 +34,7 @@ public class MiniGameEvent implements GameEvent {
         MiniGameStartRequest request = new MiniGameStartRequest(miniGameId, eventId, difficulty, parameters);
         MiniGameResponse response = miniGameBridge.startMiniGame(request);
         String sessionId = response.getPayload().get("sessionId").toString();
-        context.startMiniGame(sessionId, eventId);
+        context.startMiniGame(sessionId, eventId, miniGameId, difficulty);
         return EventResult.miniGameStarted(response.getText(), sessionId);
     }
 }

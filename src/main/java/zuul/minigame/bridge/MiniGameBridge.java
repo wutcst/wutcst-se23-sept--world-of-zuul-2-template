@@ -5,6 +5,7 @@ import zuul.minigame.api.MiniGameModule;
 import zuul.minigame.api.MiniGameResponse;
 import zuul.minigame.api.MiniGameSession;
 import zuul.minigame.api.MiniGameStartRequest;
+import zuul.minigame.api.MiniGameViewState;
 
 public class MiniGameBridge {
 
@@ -30,5 +31,26 @@ public class MiniGameBridge {
             sessionManager.removeSession(message.getSessionId());
         }
         return response;
+    }
+
+    public MiniGameResponse refresh(String sessionId) {
+        MiniGameSession session = sessionManager.findSession(sessionId);
+        if (session == null) {
+            return null;
+        }
+        MiniGameResponse response = session.refresh();
+        if (response != null && response.isFinished()) {
+            sessionManager.removeSession(sessionId);
+        }
+        return response;
+    }
+
+    public MiniGameViewState viewState(String sessionId) {
+        MiniGameSession session = sessionManager.findSession(sessionId);
+        return session == null ? null : session.viewState();
+    }
+
+    public void cancel(String sessionId) {
+        sessionManager.removeSession(sessionId);
     }
 }
