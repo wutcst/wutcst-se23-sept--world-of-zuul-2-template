@@ -1,0 +1,1415 @@
+{
+  "meta": {
+    "title": "COC7 Keeper Core Rules Numeric Design",
+    "title_zh": "克苏鲁的呼唤第七版：守秘人核心规则代码化结构与数值配置",
+    "language": "zh-CN",
+    "version": "0.1.0",
+    "created_at": "2026-05-15T15:11:08Z",
+    "source_scope": "基于用户上传的《克苏鲁的呼唤 第七版 守秘人规则书》整理，面向快速主持与规则代码化；不是全文复刻。",
+    "coverage": [
+      "D100检定",
+      "成功等级与难度",
+      "奖励骰/惩罚骰",
+      "对抗检定/拼点",
+      "孤注一掷",
+      "幸运值",
+      "角色创建与派生数值",
+      "技能基础值",
+      "成长检定",
+      "理智与疯狂",
+      "战斗核心",
+      "伤害、重伤、濒死与治疗",
+      "追逐核心",
+      "主持流程数据结构"
+    ],
+    "not_included_yet": [
+      "完整武器价格与故障表",
+      "完整法术表",
+      "完整神话典籍表",
+      "完整怪物/旧日支配者数据",
+      "完整职业清单与每个职业的信用评级范围",
+      "完整恐惧症/狂躁症D100表"
+    ]
+  },
+  "module_structure": {
+    "dice_engine": {
+      "responsibility": "处理骰子表达式、D100、奖励骰/惩罚骰、候选结果。",
+      "suggested_functions": [
+        "roll_die",
+        "roll_expression",
+        "roll_d100",
+        "apply_bonus_or_penalty_tens",
+        "combine_d100"
+      ]
+    },
+    "check_engine": {
+      "responsibility": "处理普通技能/属性检定、难度、成功等级、大成功/大失败。",
+      "suggested_functions": [
+        "get_threshold",
+        "classify_success_level",
+        "perform_check"
+      ]
+    },
+    "opposed_engine": {
+      "responsibility": "处理对抗检定/拼点，比较成功等级与技能/属性值。",
+      "suggested_functions": [
+        "perform_opposed_check",
+        "compare_opposed_results"
+      ]
+    },
+    "luck_engine": {
+      "responsibility": "处理幸运检定、花费幸运、会后幸运恢复。",
+      "suggested_functions": [
+        "luck_check",
+        "spend_luck_to_reduce_roll",
+        "luck_recovery_check"
+      ]
+    },
+    "investigator_engine": {
+      "responsibility": "处理调查员属性、派生数值、年龄调整、技能基础值与成长。",
+      "suggested_functions": [
+        "create_investigator",
+        "derive_hp",
+        "derive_mp",
+        "derive_mov",
+        "derive_damage_bonus_and_build",
+        "apply_age_adjustment",
+        "development_phase"
+      ]
+    },
+    "sanity_engine": {
+      "responsibility": "处理理智检定、理智损失、临时/不定性/永久疯狂、潜在疯狂。",
+      "suggested_functions": [
+        "sanity_check",
+        "apply_sanity_loss",
+        "check_temporary_insanity",
+        "check_indefinite_insanity",
+        "start_bout_of_madness"
+      ]
+    },
+    "combat_engine": {
+      "responsibility": "处理行动顺序、近战反击/闪避、战技、伤害、重伤与濒死。",
+      "suggested_functions": [
+        "sort_initiative",
+        "resolve_melee",
+        "resolve_dodge",
+        "apply_damage",
+        "check_major_wound",
+        "check_dying"
+      ]
+    },
+    "chase_engine": {
+      "responsibility": "处理追逐速度骰、行动点、位置、险境和障碍。",
+      "suggested_functions": [
+        "speed_roll",
+        "compare_mov",
+        "init_chase",
+        "resolve_hazard",
+        "spend_movement_action"
+      ]
+    },
+    "keeper_flow_engine": {
+      "responsibility": "处理场景、线索、NPC目标、威胁升级、玩家卡关时的灵感检定。",
+      "suggested_entities": [
+        "Scenario",
+        "Scene",
+        "Clue",
+        "NPC",
+        "ThreatClock",
+        "KeeperPrompt"
+      ]
+    }
+  },
+  "dice": {
+    "standard_dice": [
+      "D4",
+      "D6",
+      "D8",
+      "D10",
+      "D20",
+      "D100"
+    ],
+    "d100": {
+      "type": "two_d10_percentile",
+      "tens_die_values": [
+        0,
+        10,
+        20,
+        30,
+        40,
+        50,
+        60,
+        70,
+        80,
+        90
+      ],
+      "ones_die_values": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "zero_zero_rule": "00 + 0 = 100；00 + 非0个位 = 该个位数。",
+      "combine_formula": "value = tens + ones; if value == 0 then 100 else value"
+    },
+    "bonus_penalty_dice": {
+      "modifier_range_recommended": [
+        -2,
+        2
+      ],
+      "bonus_die": "额外投一个十位骰，取更低/更有利的D100结果。",
+      "penalty_die": "额外投一个十位骰，取更高/更不利的D100结果。",
+      "ones_die_shared": true,
+      "extra_tens_per_die": 1
+    }
+  },
+  "success_and_difficulty": {
+    "success_levels": {
+      "fumble": {
+        "rank": -1,
+        "zh": "大失败"
+      },
+      "failure": {
+        "rank": 0,
+        "zh": "失败"
+      },
+      "regular": {
+        "rank": 1,
+        "zh": "常规成功"
+      },
+      "hard": {
+        "rank": 2,
+        "zh": "困难成功"
+      },
+      "extreme": {
+        "rank": 3,
+        "zh": "极难成功"
+      },
+      "critical": {
+        "rank": 4,
+        "zh": "大成功"
+      }
+    },
+    "difficulty_levels": {
+      "regular": {
+        "required_rank": 1,
+        "threshold_formula": "skill_or_attribute",
+        "zh": "常规难度"
+      },
+      "hard": {
+        "required_rank": 2,
+        "threshold_formula": "floor(skill_or_attribute / 2)",
+        "zh": "困难难度"
+      },
+      "extreme": {
+        "required_rank": 3,
+        "threshold_formula": "floor(skill_or_attribute / 5)",
+        "zh": "极难难度"
+      }
+    },
+    "classification_order": [
+      "critical",
+      "extreme",
+      "hard",
+      "regular",
+      "failure",
+      "fumble"
+    ],
+    "critical_rule": {
+      "roll_equals": 1
+    },
+    "fumble_rule": {
+      "if_required_upper_bound_less_than": 50,
+      "fumble_range_when_under_50": [
+        96,
+        100
+      ],
+      "fumble_range_when_50_or_more": [
+        100,
+        100
+      ],
+      "basis": "使用本次检定真正要求骰出的上限；困难/极难难度可能让上限低于50。"
+    },
+    "threshold_lookup_1_to_100": {
+      "1": {
+        "hard_half": 0,
+        "extreme_fifth": 0
+      },
+      "2": {
+        "hard_half": 1,
+        "extreme_fifth": 0
+      },
+      "3": {
+        "hard_half": 1,
+        "extreme_fifth": 0
+      },
+      "4": {
+        "hard_half": 2,
+        "extreme_fifth": 0
+      },
+      "5": {
+        "hard_half": 2,
+        "extreme_fifth": 1
+      },
+      "6": {
+        "hard_half": 3,
+        "extreme_fifth": 1
+      },
+      "7": {
+        "hard_half": 3,
+        "extreme_fifth": 1
+      },
+      "8": {
+        "hard_half": 4,
+        "extreme_fifth": 1
+      },
+      "9": {
+        "hard_half": 4,
+        "extreme_fifth": 1
+      },
+      "10": {
+        "hard_half": 5,
+        "extreme_fifth": 2
+      },
+      "11": {
+        "hard_half": 5,
+        "extreme_fifth": 2
+      },
+      "12": {
+        "hard_half": 6,
+        "extreme_fifth": 2
+      },
+      "13": {
+        "hard_half": 6,
+        "extreme_fifth": 2
+      },
+      "14": {
+        "hard_half": 7,
+        "extreme_fifth": 2
+      },
+      "15": {
+        "hard_half": 7,
+        "extreme_fifth": 3
+      },
+      "16": {
+        "hard_half": 8,
+        "extreme_fifth": 3
+      },
+      "17": {
+        "hard_half": 8,
+        "extreme_fifth": 3
+      },
+      "18": {
+        "hard_half": 9,
+        "extreme_fifth": 3
+      },
+      "19": {
+        "hard_half": 9,
+        "extreme_fifth": 3
+      },
+      "20": {
+        "hard_half": 10,
+        "extreme_fifth": 4
+      },
+      "21": {
+        "hard_half": 10,
+        "extreme_fifth": 4
+      },
+      "22": {
+        "hard_half": 11,
+        "extreme_fifth": 4
+      },
+      "23": {
+        "hard_half": 11,
+        "extreme_fifth": 4
+      },
+      "24": {
+        "hard_half": 12,
+        "extreme_fifth": 4
+      },
+      "25": {
+        "hard_half": 12,
+        "extreme_fifth": 5
+      },
+      "26": {
+        "hard_half": 13,
+        "extreme_fifth": 5
+      },
+      "27": {
+        "hard_half": 13,
+        "extreme_fifth": 5
+      },
+      "28": {
+        "hard_half": 14,
+        "extreme_fifth": 5
+      },
+      "29": {
+        "hard_half": 14,
+        "extreme_fifth": 5
+      },
+      "30": {
+        "hard_half": 15,
+        "extreme_fifth": 6
+      },
+      "31": {
+        "hard_half": 15,
+        "extreme_fifth": 6
+      },
+      "32": {
+        "hard_half": 16,
+        "extreme_fifth": 6
+      },
+      "33": {
+        "hard_half": 16,
+        "extreme_fifth": 6
+      },
+      "34": {
+        "hard_half": 17,
+        "extreme_fifth": 6
+      },
+      "35": {
+        "hard_half": 17,
+        "extreme_fifth": 7
+      },
+      "36": {
+        "hard_half": 18,
+        "extreme_fifth": 7
+      },
+      "37": {
+        "hard_half": 18,
+        "extreme_fifth": 7
+      },
+      "38": {
+        "hard_half": 19,
+        "extreme_fifth": 7
+      },
+      "39": {
+        "hard_half": 19,
+        "extreme_fifth": 7
+      },
+      "40": {
+        "hard_half": 20,
+        "extreme_fifth": 8
+      },
+      "41": {
+        "hard_half": 20,
+        "extreme_fifth": 8
+      },
+      "42": {
+        "hard_half": 21,
+        "extreme_fifth": 8
+      },
+      "43": {
+        "hard_half": 21,
+        "extreme_fifth": 8
+      },
+      "44": {
+        "hard_half": 22,
+        "extreme_fifth": 8
+      },
+      "45": {
+        "hard_half": 22,
+        "extreme_fifth": 9
+      },
+      "46": {
+        "hard_half": 23,
+        "extreme_fifth": 9
+      },
+      "47": {
+        "hard_half": 23,
+        "extreme_fifth": 9
+      },
+      "48": {
+        "hard_half": 24,
+        "extreme_fifth": 9
+      },
+      "49": {
+        "hard_half": 24,
+        "extreme_fifth": 9
+      },
+      "50": {
+        "hard_half": 25,
+        "extreme_fifth": 10
+      },
+      "51": {
+        "hard_half": 25,
+        "extreme_fifth": 10
+      },
+      "52": {
+        "hard_half": 26,
+        "extreme_fifth": 10
+      },
+      "53": {
+        "hard_half": 26,
+        "extreme_fifth": 10
+      },
+      "54": {
+        "hard_half": 27,
+        "extreme_fifth": 10
+      },
+      "55": {
+        "hard_half": 27,
+        "extreme_fifth": 11
+      },
+      "56": {
+        "hard_half": 28,
+        "extreme_fifth": 11
+      },
+      "57": {
+        "hard_half": 28,
+        "extreme_fifth": 11
+      },
+      "58": {
+        "hard_half": 29,
+        "extreme_fifth": 11
+      },
+      "59": {
+        "hard_half": 29,
+        "extreme_fifth": 11
+      },
+      "60": {
+        "hard_half": 30,
+        "extreme_fifth": 12
+      },
+      "61": {
+        "hard_half": 30,
+        "extreme_fifth": 12
+      },
+      "62": {
+        "hard_half": 31,
+        "extreme_fifth": 12
+      },
+      "63": {
+        "hard_half": 31,
+        "extreme_fifth": 12
+      },
+      "64": {
+        "hard_half": 32,
+        "extreme_fifth": 12
+      },
+      "65": {
+        "hard_half": 32,
+        "extreme_fifth": 13
+      },
+      "66": {
+        "hard_half": 33,
+        "extreme_fifth": 13
+      },
+      "67": {
+        "hard_half": 33,
+        "extreme_fifth": 13
+      },
+      "68": {
+        "hard_half": 34,
+        "extreme_fifth": 13
+      },
+      "69": {
+        "hard_half": 34,
+        "extreme_fifth": 13
+      },
+      "70": {
+        "hard_half": 35,
+        "extreme_fifth": 14
+      },
+      "71": {
+        "hard_half": 35,
+        "extreme_fifth": 14
+      },
+      "72": {
+        "hard_half": 36,
+        "extreme_fifth": 14
+      },
+      "73": {
+        "hard_half": 36,
+        "extreme_fifth": 14
+      },
+      "74": {
+        "hard_half": 37,
+        "extreme_fifth": 14
+      },
+      "75": {
+        "hard_half": 37,
+        "extreme_fifth": 15
+      },
+      "76": {
+        "hard_half": 38,
+        "extreme_fifth": 15
+      },
+      "77": {
+        "hard_half": 38,
+        "extreme_fifth": 15
+      },
+      "78": {
+        "hard_half": 39,
+        "extreme_fifth": 15
+      },
+      "79": {
+        "hard_half": 39,
+        "extreme_fifth": 15
+      },
+      "80": {
+        "hard_half": 40,
+        "extreme_fifth": 16
+      },
+      "81": {
+        "hard_half": 40,
+        "extreme_fifth": 16
+      },
+      "82": {
+        "hard_half": 41,
+        "extreme_fifth": 16
+      },
+      "83": {
+        "hard_half": 41,
+        "extreme_fifth": 16
+      },
+      "84": {
+        "hard_half": 42,
+        "extreme_fifth": 16
+      },
+      "85": {
+        "hard_half": 42,
+        "extreme_fifth": 17
+      },
+      "86": {
+        "hard_half": 43,
+        "extreme_fifth": 17
+      },
+      "87": {
+        "hard_half": 43,
+        "extreme_fifth": 17
+      },
+      "88": {
+        "hard_half": 44,
+        "extreme_fifth": 17
+      },
+      "89": {
+        "hard_half": 44,
+        "extreme_fifth": 17
+      },
+      "90": {
+        "hard_half": 45,
+        "extreme_fifth": 18
+      },
+      "91": {
+        "hard_half": 45,
+        "extreme_fifth": 18
+      },
+      "92": {
+        "hard_half": 46,
+        "extreme_fifth": 18
+      },
+      "93": {
+        "hard_half": 46,
+        "extreme_fifth": 18
+      },
+      "94": {
+        "hard_half": 47,
+        "extreme_fifth": 18
+      },
+      "95": {
+        "hard_half": 47,
+        "extreme_fifth": 19
+      },
+      "96": {
+        "hard_half": 48,
+        "extreme_fifth": 19
+      },
+      "97": {
+        "hard_half": 48,
+        "extreme_fifth": 19
+      },
+      "98": {
+        "hard_half": 49,
+        "extreme_fifth": 19
+      },
+      "99": {
+        "hard_half": 49,
+        "extreme_fifth": 19
+      },
+      "100": {
+        "hard_half": 50,
+        "extreme_fifth": 20
+      }
+    }
+  },
+  "checks": {
+    "normal_check": {
+      "input": [
+        "actor_id",
+        "skill_or_attribute_name",
+        "value",
+        "difficulty",
+        "bonus_penalty_modifier"
+      ],
+      "output": [
+        "roll",
+        "candidates",
+        "success_level",
+        "passed",
+        "can_mark_skill"
+      ],
+      "pass_rule": "success_level.rank >= difficulty.required_rank",
+      "skill_mark_rule": "成功使用技能可标记成长；使用幸运修改成功的检定不标记。",
+      "roll_when": "只有结果不确定、失败有意义、存在风险或时间压力时才掷骰。"
+    },
+    "idea_roll": {
+      "attribute": "INT",
+      "use_case": "调查陷入停滞、遗漏关键线索、不知道下一步行动时，由守秘人用来把游戏拉回正轨。",
+      "success_consequence": "较轻代价或直接找到方向。",
+      "failure_consequence": "仍获得推进，但伴随代价、危险、误导或时间损失。"
+    },
+    "knowledge_roll": {
+      "attribute": "EDU",
+      "use_case": "判断调查员是否凭一般教育与常识知道某项信息；若有更贴切技能，应优先使用该技能。"
+    },
+    "characteristic_multiplier_guidance": {
+      "x1": {
+        "difficulty": "extreme",
+        "threshold": "attribute / 5"
+      },
+      "x2_to_x3": {
+        "difficulty": "hard",
+        "threshold": "attribute / 2"
+      },
+      "x4_to_x6": {
+        "difficulty": "regular",
+        "threshold": "attribute"
+      },
+      "x7_to_x8": {
+        "difficulty": "regular",
+        "bonus_dice": 1
+      }
+    }
+  },
+  "opposed_checks": {
+    "zh_alias": [
+      "拼点",
+      "对抗检定"
+    ],
+    "when_to_use": "双方目标互斥，尤其玩家对玩家、近战、抵抗旧版抵抗表场景。",
+    "avoid_when": "守秘人与NPC对抗时通常可用难度等级代替；熟练后可为戏剧性使用。",
+    "inputs": [
+      "side_a.skill_or_attribute",
+      "side_b.skill_or_attribute",
+      "side_a.roll",
+      "side_b.roll"
+    ],
+    "comparison_steps": [
+      "双方各自得到成功等级。",
+      "成功等级高者获胜。",
+      "成功等级相同，则技能/属性数值较高者获胜。",
+      "若仍相同，则僵局或双方重骰。"
+    ],
+    "cannot_push": true,
+    "old_resistance_table_conversion": "旧版抵抗表改为双方属性/技能对抗检定；旧版属性16约等于七版属性80。"
+  },
+  "pushed_rolls": {
+    "zh": "孤注一掷",
+    "allowed_after": "玩家检定失败后，说明改变方法、投入更多资源或承担更大风险。",
+    "keeper_should_foreshadow_consequence": true,
+    "failure_consequence_rule": "孤注一掷失败的后果应比普通失败更严重。",
+    "not_allowed_in": [
+      "opposed_check",
+      "combat"
+    ],
+    "luck_cannot_modify_pushed_result": true
+  },
+  "luck": {
+    "starting_luck": "3D6 * 5",
+    "max_luck": 99,
+    "luck_check": {
+      "roll": "D100 <= current_luck",
+      "use_case": "由外部环境、命运、随机有利/不利因素主导时。",
+      "group_luck": "团体幸运检定通常由当前幸运值最低的调查员掷。"
+    },
+    "spend_luck_optional_rule": {
+      "enabled": true,
+      "ratio": "1 luck point reduces roll by 1",
+      "can_spend_up_to": "current_luck",
+      "timing": "技能或属性检定后、结果确定前后由守秘人允许时使用。",
+      "cannot_spend_on": [
+        "luck_check",
+        "damage_roll",
+        "sanity_check",
+        "sanity_loss_roll"
+      ],
+      "cannot_change": [
+        "critical",
+        "fumble",
+        "firearm_malfunction"
+      ],
+      "pushed_roll_result_cannot_be_modified": true,
+      "modified_success_gets_skill_mark": false
+    },
+    "recovery_after_session": {
+      "roll": "D100",
+      "if_roll_greater_than_current_luck": "current_luck += 1D10",
+      "if_roll_less_or_equal_current_luck": "no_change",
+      "cap": 99
+    }
+  },
+  "investigator": {
+    "characteristics": [
+      "STR",
+      "CON",
+      "SIZ",
+      "DEX",
+      "APP",
+      "INT",
+      "POW",
+      "EDU"
+    ],
+    "standard_random_generation": {
+      "STR": "3D6 * 5",
+      "CON": "3D6 * 5",
+      "SIZ": "(2D6 + 6) * 5",
+      "DEX": "3D6 * 5",
+      "APP": "3D6 * 5",
+      "INT": "(2D6 + 6) * 5",
+      "POW": "3D6 * 5",
+      "EDU": "(2D6 + 6) * 5"
+    },
+    "quick_creation_array": [
+      40,
+      50,
+      50,
+      50,
+      60,
+      60,
+      70,
+      80
+    ],
+    "quick_occupation_skill_values": [
+      70,
+      60,
+      60,
+      50,
+      50,
+      50,
+      40,
+      40,
+      40
+    ],
+    "derived_values": {
+      "HP": "floor((CON + SIZ) / 10)",
+      "MP": "floor(POW / 5)",
+      "initial_SAN": "POW",
+      "max_SAN": "99 - Cthulhu Mythos skill",
+      "luck": "3D6 * 5",
+      "dodge_base": "floor(DEX / 2)",
+      "personal_interest_skill_points": "INT * 2",
+      "full_speed_movement_per_round": "MOV * 5 meters_or_yards"
+    },
+    "MOV_formula": {
+      "if_STR_and_DEX_both_less_than_SIZ": 7,
+      "if_either_STR_or_DEX_equal_or_greater_than_SIZ_or_all_equal": 8,
+      "if_STR_and_DEX_both_greater_than_SIZ": 9,
+      "then_apply_age_adjustment": true
+    },
+    "damage_bonus_and_build_by_STR_plus_SIZ": [
+      {
+        "min": 2,
+        "max": 64,
+        "damage_bonus": "-2",
+        "build": -2
+      },
+      {
+        "min": 65,
+        "max": 84,
+        "damage_bonus": "-1",
+        "build": -1
+      },
+      {
+        "min": 85,
+        "max": 124,
+        "damage_bonus": "0",
+        "build": 0
+      },
+      {
+        "min": 125,
+        "max": 164,
+        "damage_bonus": "+1D4",
+        "build": 1
+      },
+      {
+        "min": 165,
+        "max": 204,
+        "damage_bonus": "+1D6",
+        "build": 2
+      },
+      {
+        "min": 205,
+        "max": 284,
+        "damage_bonus": "+2D6",
+        "build": 3
+      },
+      {
+        "min": 285,
+        "max": 364,
+        "damage_bonus": "+3D6",
+        "build": 4
+      },
+      {
+        "min": 365,
+        "max": 444,
+        "damage_bonus": "+4D6",
+        "build": 5
+      },
+      {
+        "min": 445,
+        "max": 524,
+        "damage_bonus": "+5D6",
+        "build": 6
+      },
+      {
+        "min": 525,
+        "max": null,
+        "damage_bonus": "continue: +1D6 damage_bonus and +1 build per additional 80 points",
+        "build": "continue"
+      }
+    ],
+    "age_adjustments": [
+      {
+        "age_range": [
+          15,
+          19
+        ],
+        "EDU_modifier": -5,
+        "STR_CON_DEX_total_reduction": 0,
+        "STR_SIZ_total_reduction": 5,
+        "APP_modifier": 0,
+        "MOV_modifier": 0,
+        "luck_rolls_take_best": 2,
+        "EDU_improvement_checks": 0
+      },
+      {
+        "age_range": [
+          20,
+          39
+        ],
+        "EDU_modifier": 0,
+        "STR_CON_DEX_total_reduction": 0,
+        "APP_modifier": 0,
+        "MOV_modifier": 0,
+        "EDU_improvement_checks": 0
+      },
+      {
+        "age_range": [
+          40,
+          49
+        ],
+        "EDU_modifier": 0,
+        "STR_CON_DEX_total_reduction": 5,
+        "APP_modifier": -5,
+        "MOV_modifier": -1,
+        "EDU_improvement_checks": 1
+      },
+      {
+        "age_range": [
+          50,
+          59
+        ],
+        "EDU_modifier": 0,
+        "STR_CON_DEX_total_reduction": 10,
+        "APP_modifier": -10,
+        "MOV_modifier": -2,
+        "EDU_improvement_checks": 2
+      },
+      {
+        "age_range": [
+          60,
+          69
+        ],
+        "EDU_modifier": 0,
+        "STR_CON_DEX_total_reduction": 20,
+        "APP_modifier": -15,
+        "MOV_modifier": -3,
+        "EDU_improvement_checks": 3
+      },
+      {
+        "age_range": [
+          70,
+          79
+        ],
+        "EDU_modifier": 0,
+        "STR_CON_DEX_total_reduction": 40,
+        "APP_modifier": -20,
+        "MOV_modifier": -4,
+        "EDU_improvement_checks": 4
+      },
+      {
+        "age_range": [
+          80,
+          89
+        ],
+        "EDU_modifier": 0,
+        "STR_CON_DEX_total_reduction": 80,
+        "APP_modifier": -25,
+        "MOV_modifier": -5,
+        "EDU_improvement_checks": 4
+      }
+    ]
+  },
+  "skills": {
+    "skill_rating_bands": [
+      {
+        "range": [
+          1,
+          5
+        ],
+        "label": "新手/极少接触"
+      },
+      {
+        "range": [
+          6,
+          19
+        ],
+        "label": "初学者"
+      },
+      {
+        "range": [
+          20,
+          49
+        ],
+        "label": "业余/基础训练"
+      },
+      {
+        "range": [
+          50,
+          74
+        ],
+        "label": "职业水平"
+      },
+      {
+        "range": [
+          75,
+          89
+        ],
+        "label": "专家"
+      },
+      {
+        "range": [
+          90,
+          999
+        ],
+        "label": "大师/世界顶尖"
+      }
+    ],
+    "default_bases_percent": {
+      "会计": 5,
+      "表演": 5,
+      "动物驯养": 5,
+      "人类学": 1,
+      "估价": 5,
+      "考古学": 1,
+      "艺术与手艺": 5,
+      "炮术": 1,
+      "天文学": 1,
+      "斧头": 15,
+      "生物学": 1,
+      "植物学": 1,
+      "弓术": 15,
+      "斗殴": 25,
+      "链锯": 10,
+      "魅惑": 15,
+      "化学": 1,
+      "攀爬": 20,
+      "计算机使用": 5,
+      "信用评级": 0,
+      "密码学": 1,
+      "克苏鲁神话": 0,
+      "爆破": 1,
+      "乔装": 5,
+      "潜水": 1,
+      "闪避": "floor(DEX / 2)",
+      "汽车驾驶": 20,
+      "电气维修": 10,
+      "电子学": 1,
+      "工程学": 1,
+      "话术": 5,
+      "格斗": "按专攻，常见斗殴25",
+      "美术": 5,
+      "射击": "按专攻",
+      "急救": 30,
+      "连枷": 10,
+      "火焰喷射器": 10,
+      "司法科学": 1,
+      "伪造": 5,
+      "绞索": 15,
+      "地质学": 1,
+      "手枪": 20,
+      "重武器": 10,
+      "历史": 5,
+      "催眠": 1,
+      "恐吓": 15,
+      "跳跃": 20,
+      "语言（其他）": 1,
+      "语言（母语）": "EDU",
+      "法律": 5,
+      "图书馆使用": 20,
+      "聆听": 20,
+      "锁匠": 1,
+      "学问": 1,
+      "机枪": 10,
+      "数学": 10,
+      "机械维修": 10,
+      "医学": 1,
+      "气象学": 1,
+      "博物学": 10,
+      "领航": 10,
+      "神秘学": 5,
+      "操作重型机械": 1,
+      "说服": 10,
+      "药学": 1,
+      "摄影": 5,
+      "物理": 1,
+      "驾驶": 1,
+      "精神分析": 1,
+      "心理学": 10,
+      "读唇": 1,
+      "骑术": 5,
+      "步枪": 25,
+      "科学": 1,
+      "霰弹枪": 25,
+      "妙手": 10,
+      "矛": 20,
+      "侦查": 25,
+      "潜行": 20,
+      "冲锋枪": 15,
+      "生存": 10,
+      "剑": 20,
+      "游泳": 20,
+      "投掷": 20,
+      "追踪": 10,
+      "鞭子": 5,
+      "动物学": 1
+    },
+    "specialization_rule": "格斗、射击、艺术与手艺、科学、语言、生存等可拆成多个独立专攻；角色购买的是专攻而非总类。",
+    "transferable_specialization_optional": "类似专攻可由守秘人允许提高难度或加惩罚骰使用。"
+  },
+  "social_skills": {
+    "skills": [
+      "魅惑",
+      "话术",
+      "恐吓",
+      "说服"
+    ],
+    "opponent_relevant_value": "max(opponent_same_or_relevant_social_skill, opponent_psychology)",
+    "base_difficulty_by_opponent": [
+      {
+        "opponent_value_min": 0,
+        "opponent_value_max": 49,
+        "difficulty": "regular"
+      },
+      {
+        "opponent_value_min": 50,
+        "opponent_value_max": 89,
+        "difficulty": "hard"
+      },
+      {
+        "opponent_value_min": 90,
+        "opponent_value_max": 999,
+        "difficulty": "extreme"
+      }
+    ],
+    "npc_supports_goal": "no_roll_required",
+    "npc_strongly_opposes_goal": "increase_difficulty_by_1_or_2_steps",
+    "player_has_good_leverage_or_argument": "decrease_difficulty_by_1_step",
+    "keeper_may_declare_impossible": true
+  },
+  "development": {
+    "when": [
+      "游戏聚会结束",
+      "模组结束",
+      "战役章节结束"
+    ],
+    "skill_mark_when": "成功使用技能且未通过花费幸运修改结果时。",
+    "excluded_or_special_skills": [
+      "克苏鲁神话通常不因正常成长标记提升",
+      "信用评级按经济与职业变化处理"
+    ],
+    "development_check": {
+      "roll": "D100",
+      "increase_if": "roll > current_skill OR roll > 95",
+      "increase_amount": "1D10",
+      "then_clear_mark": true,
+      "if_skill_reaches_90_or_more": "gain 2D6 SAN"
+    }
+  },
+  "sanity": {
+    "initial_SAN": "POW",
+    "max_SAN": "99 - Cthulhu Mythos skill",
+    "sanity_check": {
+      "roll": "D100 <= current_SAN",
+      "loss_notation": "success_loss/failure_loss，例如 0/1D6 或 1/1D10",
+      "fumble_effect_guidance": "理智检定大失败时可采用失败损失最大值，按场景裁定。"
+    },
+    "temporary_insanity": {
+      "trigger": "single_sanity_loss >= 5",
+      "followup_roll": "INT check",
+      "if_INT_check_success": "调查员理解恐怖真相，陷入临时性疯狂。",
+      "if_INT_check_failure": "心智未完全理解/压抑真相，避免立即疯狂。",
+      "duration": "1D10 hours"
+    },
+    "indefinite_insanity": {
+      "trigger": "within_one_game_day_sanity_loss >= floor(current_SAN_at_day_start / 5)",
+      "duration": "直到恢复、治疗，或至少持续到模组/战役章节结束，按守秘人裁定。"
+    },
+    "permanent_insanity": {
+      "trigger": "current_SAN <= 0",
+      "effect": "角色彻底疯狂，通常从玩家角色中移除。"
+    },
+    "bout_of_madness": {
+      "realtime_duration": "1D10 rounds",
+      "summary_duration": "1D10 hours",
+      "tables": [
+        "恐惧症状表 D100",
+        "狂躁症状表 D100",
+        "疯狂发作表 D10"
+      ],
+      "keeper_can_choose_instead_of_roll": true
+    },
+    "underlying_insanity": {
+      "trigger_after_bout": true,
+      "during_period_any_SAN_loss_of_at_least": 1,
+      "effect": "再次触发疯狂发作",
+      "temporary_period": "1D10 hours",
+      "indefinite_period": "可持续整个模组或战役章节"
+    }
+  },
+  "combat": {
+    "round_order": "DEX descending；DEX相同可同时或由守秘人裁定。",
+    "possible_actions": [
+      "攻击",
+      "闪避",
+      "反击",
+      "战技",
+      "逃跑",
+      "施法",
+      "其他行动"
+    ],
+    "surprise": {
+      "awareness_skills": [
+        "侦查",
+        "聆听",
+        "心理学"
+      ],
+      "if_awareness_success": "进入正常战斗轮，可闪避或反击。",
+      "if_awareness_failure": "突袭方攻击自动成功或获得1个奖励骰，由守秘人裁定。"
+    },
+    "melee": {
+      "attacker_skill": "格斗或合适武器专攻",
+      "defender_options": [
+        "反击",
+        "闪避",
+        "战技回击"
+      ],
+      "counterattack_resolution": {
+        "defender_skill": "格斗或合适战技技能",
+        "higher_success_level": "命中并造成伤害，自己不受伤害。",
+        "tie": "攻击者命中。",
+        "both_fail": "无事发生。"
+      },
+      "dodge_resolution": {
+        "defender_skill": "闪避",
+        "attacker_must_get_higher_success_level_to_hit": true,
+        "tie": "防御者闪避成功。",
+        "both_fail": "无事发生。"
+      },
+      "combat_cannot_push": true
+    },
+    "damage": {
+      "unarmed_human": "1D3 + damage_bonus",
+      "armor_rule": "护甲从适用伤害中扣除；通常不抵抗魔法、毒素、溺水等二次效果。",
+      "extreme_success": "主动攻击回合中取得极难成功可造成更大伤害/贯穿；反击通常不适用。"
+    },
+    "outnumbered": {
+      "rule": "角色本轮已反击或闪避后，后续针对他的近战攻击获得1个奖励骰。",
+      "multi_attack_exception": "每轮有多次攻击的角色/怪物可在给予奖励骰前反击或闪避相同次数。"
+    },
+    "point_blank_firearms": {
+      "range": "within DEX / 5 distance units",
+      "effect": "射击者获得1个奖励骰"
+    }
+  },
+  "wounds_healing": {
+    "major_wound": {
+      "trigger": "single_damage >= ceil(max_HP / 2)",
+      "effects": [
+        "标记重伤",
+        "角色倒地",
+        "进行CON检定保持清醒，失败则昏迷",
+        "若已重伤且HP降为0则濒死"
+      ]
+    },
+    "instant_death": {
+      "trigger": "single_damage > max_HP",
+      "effect": "直接死亡"
+    },
+    "zero_HP": {
+      "if_no_major_wound": "昏迷；轻伤本身不会直接杀死角色。",
+      "if_major_wound": "进入濒死。",
+      "negative_HP": "不记录负数HP。"
+    },
+    "dying": {
+      "trigger": "major_wound_marked AND HP == 0",
+      "state": [
+        "HP记为0",
+        "昏迷",
+        "状态栏标记濒死"
+      ],
+      "end_of_each_round": "CON check；任何一次失败则死亡。",
+      "stabilize": "必须使用急救稳定；医学不能直接稳定。"
+    },
+    "first_aid": {
+      "time_limit_after_injury": "within 1 hour",
+      "duration": "短时间，按场景裁定",
+      "healing_amount": 1,
+      "usually_once_per_injury": true,
+      "additional_attempt": "视为孤注一掷",
+      "two_helpers": "两名医者可同时急救，任一成功即成功。",
+      "dying_stabilize_effect": "临时恢复1点HP，但仍需医学检定彻底脱离濒死风险。"
+    },
+    "medicine": {
+      "minimum_time": "at least 1 hour",
+      "healing_amount": "1D3",
+      "if_not_same_day": "difficulty +1 step, usually hard required",
+      "dying_requires_first_aid_before_medicine": true,
+      "dying_success_effect": "解除濒死并恢复1D3 HP"
+    },
+    "natural_healing": {
+      "no_major_wound": "每天自动恢复1 HP",
+      "major_wound": "通常每周进行恢复检定，成功后恢复，按守秘人和治疗情况裁定。"
+    }
+  },
+  "chase": {
+    "use_when": "逃跑者未明显甩开追逐者，且追逐者足够接近，场景值得展开。",
+    "speed_roll": {
+      "self_propelled": "CON check",
+      "vehicle": "Drive Auto or appropriate piloting/operating skill",
+      "regular_or_hard_success": "MOV unchanged",
+      "extreme_success": "MOV + 1 for chase",
+      "failure": "MOV - 1 for chase"
+    },
+    "compare_speeds": {
+      "if_fleeing_adjusted_MOV_higher_than_pursuer": "逃跑者逃脱，追逐结束。",
+      "else": "进入正式追逐。"
+    },
+    "initial_distance": {
+      "default_pursuer_behind_locations": 2,
+      "purpose": "从最紧张的距离切入，而非从很远处开始。"
+    },
+    "action_points": {
+      "principle": "MOV每高1点都很重要，通常意味着更多行动点/速度优势。",
+      "full_speed_forward_example": "1行动点可推进若干位置，依追逐规则与场景裁定。"
+    },
+    "hazards_and_barriers": {
+      "hazard": "险境；失败可能造成伤害、倒地、丢失行动点或减速。",
+      "barrier": "障碍；通常必须通过检定或花费行动处理才能继续。",
+      "examples": [
+        "湿滑地面",
+        "翻墙",
+        "人群",
+        "车辆",
+        "礁石",
+        "云层",
+        "电缆",
+        "爆炸范围"
+      ]
+    },
+    "MOV_scale_note": "MOV不是线性速度；每点MOV约等于速度增加50%。"
+  },
+  "keeper_scenario_data_model": {
+    "Scenario": {
+      "fields": [
+        "id",
+        "title",
+        "era",
+        "truth",
+        "hook",
+        "locations",
+        "npcs",
+        "clues",
+        "threat_clocks",
+        "sanity_events",
+        "endings"
+      ]
+    },
+    "Scene": {
+      "fields": [
+        "id",
+        "name",
+        "description",
+        "obvious_clues",
+        "obscure_clues",
+        "npc_ids",
+        "hazards",
+        "possible_checks",
+        "escalation_on_delay"
+      ]
+    },
+    "Clue": {
+      "fields": [
+        "id",
+        "text",
+        "type",
+        "is_core",
+        "source_scene",
+        "required_check",
+        "on_success",
+        "on_failure",
+        "fallback_delivery"
+      ]
+    },
+    "NPC": {
+      "fields": [
+        "id",
+        "name",
+        "role",
+        "goal",
+        "secret",
+        "attitude",
+        "skills",
+        "combat_stats",
+        "social_resistance"
+      ]
+    },
+    "ThreatClock": {
+      "fields": [
+        "id",
+        "name",
+        "segments",
+        "current",
+        "triggers",
+        "effects_by_segment"
+      ]
+    },
+    "SanityEvent": {
+      "fields": [
+        "id",
+        "description",
+        "loss_on_success",
+        "loss_on_failure",
+        "mythos_revelation",
+        "temporary_insanity_possible"
+      ]
+    }
+  },
+  "implementation_notes": {
+    "rounding": "所有一半、五分之一和派生数值默认向下取整，除非单项规则明确说大于等于最大HP一半时用ceil判断重伤阈值。",
+    "localization": "内部建议用英文key，展示层映射中文名，避免后续扩展混乱。",
+    "config_vs_logic": "本JSON只保存数值、阈值、表结构与规则描述；实际掷骰、比较、状态变更写在代码逻辑中。",
+    "recommended_next_files": [
+      "coc7_types.ts 或 models.py：实体类型定义",
+      "coc7_rules_engine.ts 或 rules_engine.py：规则函数",
+      "coc7_rules_numeric_design.json：本配置文件"
+    ]
+  }
+}

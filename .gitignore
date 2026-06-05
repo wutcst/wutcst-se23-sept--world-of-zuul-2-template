@@ -1,7 +1,13 @@
-# 忽略以下目录中的所有子目录及文件
-/target/*
-/.idea/*
+target/
+*.class
 
-# 忽略以下文件
+saves/
+legacy-boss.json
+
+.idea/
+.vscode/
 *.iml
+
 .DS_Store
+Thumbs.db
+web/node_modules

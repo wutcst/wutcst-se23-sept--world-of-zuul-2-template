@@ -1,79 +1,442 @@
-# 软件工程实训任务二：小组协同开发
+# World of Zuul: Uncertain Fate
 
-## 任务目的
-* 巩固强化软件编程规范
-* 提高面向对象软件建模与抽象能力
-* 培养小组协同开发能力
-* 掌握基于Maven的软件项目管理机制
-* 掌握基于Github的小组协同开发工具和平台
-* 了解DevOps软件开发流程
+A Maven-based Java text adventure that expands **World of Zuul** into a narrative puzzle RPG about understanding rules, resisting loops, and eventually gaining the right to write new chapters.
 
-## 任务内容
-* 创建软件开发小组
-* 针对项目开发任务进行小组讨论，确定功能开发需求点 
-* 基于Github中的issue管理功能明确工作任务并为组员分配工作任务
-* 基于小组商定的分支模型进行软件功能开发，并按开发流程进行代码测试、提交、归并和同步
-* 代码提交到远程仓库后，应进行自动化代码格式规范检查和测试以确保功能符合需求设计
-* 完成前述各项任务后，可尝试进行代码自动化打包，自动生成可供执行的工程文件
+The player explores rooms, reads clues, solves puzzles, plays mini-games, collects materials, crafts `soul_bell`, weakens the Zuul Overlord, defeats him, and then faces a dynamic Fate Core choice screen. The number of final choices depends on how many anti-cycle key items the player earned.
 
-## 任务要求
-1. 创建软件开发小组
-    * 每个开发小组人数3-4人，推选一人作为组长，负责组织、协调和领导团队开发；
-    * 所有小组成员应按操作步骤在github开发平台上加入同一小组，共用同一代码仓库；
-    
-2. 开展小组讨论，确定功能扩充点
-    * 样例工程“world-of-zuul”具备最基本的程序功能，该项目具有极大的扩展空间，开发小组内可进行沟通讨论，确定系统结构优化需求或功能扩充需求，形成具有完整交互界面和功能逻辑的游戏项目；
-    * 软件开发小组也可不基于“world-of-zuul”的样例代码，自选择新的游戏项目内容进行开发，但要求必须具有完整交互界面和功能逻辑；
+---
 
-> 可供参考的结构优化或功能扩充项包括但不限于以下内容：
->
-> 1. 扩展游戏，使得一个房间里可以存放任意数量的物件，每个物件可以有一个描述和一个重量值，玩家进入一个房间后，可以通过“look”命令查看当前房间的信息以及房间内的所有物品信息；
-> 2. 在游戏中实现一个“back”命令，玩家输入该命令后会把玩家带回上一个房间；
-> 3. 在游戏中实现一个更高级的“back”命令，重复使用它就可以逐层回退几个房间，直到把玩家带回到游戏的起点；
-> 4. 在游戏中增加具有传输功能的房间，每当玩家进入这个房间，就会被随机地传输到另一个房间；
-> 5. 在游戏中新建一个独立的Player类用来表示玩家，并实现下列功能需求：
->    * 一个玩家对象应该保存玩家的姓名等基本信息，也应该保存玩家当前所在的房间；
->    * 玩家可以随身携带任意数量的物件，但随身物品的总重量不能操过某个上限值；
->    * 在游戏中增加两个新的命令“take”和“drop”，使得玩家可以拾取房间内的指定物品或丢弃身上携带的某件或全部物品，当拾取新的物件时超过了玩家可携带的重量上限，系统应给出提示；
->    * 在游戏中增加一个新的命令“items”, 可以打印出当前房间内所有的物件及总重量，以及玩家随身携带的所有物件及总重量；
->    * 在某个或某些房间中随机增加一个magic cookie（魔法饼干）物件，并增加一个“eat cookie”命令，如果玩家找到并吃掉魔法饼干，就可以增长玩家的负重能力；
-> 6. 扩充游戏基本架构，使其支持网络多人游戏模式，具备玩家登陆等功能；
-> 7. 为单机或网络版游戏增加图形化用户界面，用过可以通过图形化界面执行游戏功能；
-> 8. 可以为游戏增加数据库功能，用于保存游戏状态和用户设置；
-> 9. ......
+## 1. Core Experience
 
-3. 基于Github中的issue管理功能明确工作任务并为组员分配工作任务
-    * 将工作任务拆分细化后，明确版本开发计划和里程碑时间节点；
-    
-    * 在github平台创建任务issue并为所有组员分配任务；
-    
-    * 每位组员可以分别承担不同的开发任务，也可以按照小组角色分别承担开发、测试、集成等工作任务；
-    
-    * 工作任务的划分是最终衡量小组成员工作量的重要依据；
-    
-4. 基于小组商定的分支模型进行软件功能开发，并按开发流程进行代码测试、提交、归并和同步
+```text
+enter area → observe clues → solve puzzle → play mini-game
+→ gain item or world flag → weaken boss → defeat boss
+→ choose fate based on earned anti-cycle authority
+```
 
-    * 小组成员按照小组商定的分支模型在各自的工作分支进行进行开发任务；
-    * 所有源代码应包含规范化标注和必要说明；
-    * 小组成员的个人工作分支也需提交同步到github平台，供教师检查每人的开发工作完成情况；
-    * 提交代码时应按照小组约定的规范格式填写代码提交说明，代码提交说明也将作为评分的重要依据；
+Gameplay layers:
 
-5. 代码提交到远程仓库后，应进行自动化代码格式规范检查和测试以确保功能符合需求设计；
+| Layer | Goal | System |
+| --- | --- | --- |
+| Exploration | Move through connected rooms | `Room`, `WorldMap` |
+| Puzzle | Unlock mechanisms and gates | `PuzzleEngine` |
+| Resource | Collect and craft | `Inventory`, `CraftingSystem` |
+| Fate | Mini-games, boss, endings | `MiniGameBridge`, `BattleSystem`, `zuul.ending` |
+| Creator | Load custom JSON chapters | `zuul.custom` |
+| Persistence | Save and load runtime snapshots | `zuul.save` |
 
-    * 可以利用github平台的actions功能在代码提交时自动触发代码格式检查，对于不符合规范的代码系统将给出提交失败提示；
-    * 可以利用github平台的actions功能在代码提交时自动触发测试用例检查，对于不能通过测试检查的代码系统将给出提交失败提示；
+---
 
-6. 可尝试进行代码自动化打包，自动生成可供执行工程文件
+## 2. Story Arc
 
-    * 结合github平台的actions功能和maven编译脚本，在代码通过规范性检查和测试用例后，进行自动化打包，生成可供直接执行的jar文件用于系统发布
+The Zuul world was stabilized by the Fate Core, formed from Memory, Order, and Soul. The Zuul Overlord corrupted it with fate dice, trapping the world in a loop.
 
+The player's growth path is:
 
-## 任务输出
-1. 所有开发任务需在小组代码仓库中完成，所有开发工作成果需在仓库中提交，每个人的工作内容主要凭代码仓库中所体现的工作量进行评判；
-2. 修改README.md文件的内容，作为小组项目的介绍文档，可参照其他开源项目中对README.md文件的写法进行编写；
-3. 每组同学以word文档格式提交纸质的小组实训报告，并在项目根目录下创建一个名称为REPORT.docx/REPORT.pdf的文件作为电子版提交，报告内容应对项目实训过程中包含各工作内容的设计过程及完成情况的说明；
-4. 每小组制作一只5-10分钟的视频对作业成果进行说明展示，并公开发表在bilibili.com上，统一以【武理26软工实践】作为视频标题前缀
-5. 期末时以小组答辩形式进行公开答辩验收；
-6. 允许使用AI进行辅助开发和设计，但需在报告中明确详细说明所使用的AI模型及所辅助完成的开发工作等内容；
+```text
+challenger → puzzle solver → rebel → cycle breaker → chapter writer
+```
 
+The true final theme:
 
+```text
+You do not sit on the throne.
+You do not destroy the world.
+You end the loop and begin writing your own chapter.
+```
+
+---
+
+## 3. Architecture
+
+```text
+zuul
+├── core
+├── event
+├── puzzle
+├── minigame
+├── ending
+├── custom
+├── story
+├── save
+├── world
+├── player
+├── item
+├── battle
+└── state
+```
+
+Design rule:
+
+```text
+Core controls flow.
+Puzzles handle logic gates.
+Mini-games return standardized results.
+Events convert results into world flags, rewards, damage, and boss weaknesses.
+Final choices are generated from key items.
+Custom chapters reuse existing world/event/minigame systems.
+```
+
+---
+
+## 4. Main Map
+
+```text
+                 [Memory Library] -- [Broken Shelf]
+                         |
+[Alchemy Workshop] -- [Fate Hall] -- [Mirror Corridor] -- [Broken Mirror Room]
+        |                |
+[Triple Seal Gate]  [Rune Floor]
+        |                |
+ [Zuul Throne]      [Order Altar]
+                         |
+                  [Soul Garden]
+                    /        \
+        [Material Storage]  [Whisper Pool]
+```
+
+---
+
+## 5. Anti-Cycle Key Items
+
+| Item ID | Name | Source |
+| --- | --- | --- |
+| `blank_dice` | Blank Dice | Broken Shelf truth line |
+| `savebreaker_key` | Savebreaker Key | Mirror great success or Broken Mirror Room |
+| `nameless_badge` | Nameless Badge | Triple Seal Gate |
+| `pure_seed` | Pure Seed | Soul Garden great success |
+| `throne_fragment` | Throne Fragment | Defeat Zuul Overlord |
+
+These items determine the final choices shown after the boss.
+
+---
+
+## 6. Final Choice System
+
+After the Zuul Overlord is defeated, the game does not immediately end. It opens the Fate Core final-choice state.
+
+Use:
+
+```text
+choices
+choose <number>
+choose <choice_id>
+```
+
+Choice unlock table:
+
+| Key Item Count | New Choice |
+| --- | --- |
+| 0 | `sit_on_throne` |
+| 1 | `question_core` |
+| 2 | `refuse_throne` |
+| 3 | `break_core` |
+| 4 | `call_uncertain_self` |
+| 5 | `write_own_chapter` |
+
+Choosing `write_own_chapter` sets `cycle_broken = true` and `creator_mode_unlocked = true`.
+
+---
+
+## 7. Commands
+
+```text
+go north/south/east/west/up/down
+look
+inspect <object>
+read <object>
+answer <content>
+use <item>
+status
+inventory
+bag
+clues
+flags
+craft soul_bell
+choices
+choose <number|choice_id>
+custom list
+custom info <chapter_id>
+custom validate <chapter_id>
+custom play <chapter_id>
+archive list
+archive info <boss_id>
+archive select <boss_id> [boss_id...]
+archive delete <boss_id>
+save <id>
+load <id>
+saves
+menu
+reset
+help
+quit
+```
+
+`custom play` is locked until Creator Mode is unlocked.
+
+---
+
+## 8. Basic Walkthrough
+
+One route to unlock all final choices:
+
+```text
+go north
+go west
+go east
+go south
+go east
+answer 21
+6
+5
+5
+5
+go west
+go south
+answer south north east west
+go south
+roll
+go south
+match
+match
+match
+go west
+go east
+go north
+go north
+go north
+go west
+craft soul_bell
+use soul_bell
+go south
+answer open
+go south
+choices
+choose write_own_chapter
+custom list
+custom play my_first_chapter
+```
+
+Dice results are random, but this route can still open the Triple Seal Gate through `soul_bell`.
+
+---
+
+## 9. Creator Mode
+
+Creator Mode loads JSON files from:
+
+```text
+custom-chapters/
+```
+
+Current supported custom event types:
+
+| Type | Behavior |
+| --- | --- |
+| `story` | Shows text |
+| `reward` | Gives an item |
+| `minigame` | Starts an existing mini-game |
+| `battle` | Starts a custom or legacy boss battle |
+| `puzzle` | Starts a custom answer-based puzzle with onSolved/onFailed events |
+| `setFlag` | Sets a custom world flag |
+| `ending` | Ends the custom chapter |
+
+Sample chapter:
+
+```text
+custom-chapters/my-first-chapter.json
+```
+
+Legacy boss trial:
+
+```text
+custom-chapters/legacy-trial.json
+```
+
+Validation checks include missing IDs, invalid exits, unsupported event types, and unregistered mini-game IDs.
+
+---
+
+## 10. Legacy Boss
+
+If the player chooses `sit_on_throne`, the game saves a legacy boss archive:
+
+```text
+legacy-boss.json
+```
+
+Custom chapters can reference that saved boss:
+
+```json
+{
+  "type": "battle",
+  "enemy": {
+    "source": "legacy_boss"
+  },
+  "rewardItemId": "legacy_sigil"
+}
+```
+
+The archive preserves derived boss stats, inherited items, and traits such as `mirror_memory`, `bell_rage`, `corrupted_fate`, and `stolen_seed`.
+
+---
+
+## 11. Legacy Boss Archive
+
+The 1.0 release includes an in-game archive UI.
+
+```text
+archive list
+archive info legacy_boss
+archive select legacy_boss
+archive select mirror_king ash_librarian
+archive delete mirror_king
+back
+```
+
+Selecting multiple bosses starts a simple gauntlet: each victory restores a small amount of HP and advances to the next archived boss.
+
+---
+
+## 12. Visual Chapter Editor
+
+A browser-based visual editor is available at:
+
+```text
+custom-chapters/editor.html
+```
+
+Open it in a browser to:
+
+- Import an existing JSON chapter file.
+- Edit chapter metadata.
+- Add rooms and exits.
+- Configure story, reward, mini-game, battle, puzzle, setFlag, and ending events.
+- Configure `legacy_boss` battle events.
+- Validate JSON parse errors, missing chapter IDs, invalid exits, unregistered mini-games, puzzle fields, and missing battle enemies.
+- Preview and download generated JSON.
+
+Save downloaded JSON files into `custom-chapters/`, then run:
+
+```text
+custom validate <chapter_id>
+custom play <chapter_id>
+```
+
+---
+
+## 13. Build and Run
+
+Requirements:
+
+- Java 21 or later
+- Maven 3.8 or later
+
+```bash
+mvn test
+mvn package
+java -jar target/world-of-zuul-uncertain-fate-1.0.0.jar
+```
+
+The packaged jar is shaded, so Jackson is included for custom chapter JSON loading.
+
+---
+
+## 14. Testing and CI
+
+Current tests cover:
+
+- Command parser aliases
+- Puzzle solving
+- Crafting formula
+- Mini-game bridge lifecycle
+- Event result resolver behavior
+- Boss weakening through `WorldState`
+- Final choice availability and resolution
+- Creator Mode unlock flags
+- Custom chapter JSON loading and validation
+- Legacy boss archive save/load
+- Legacy boss battle event validation
+- Save/load persistence
+- Item, puzzle, and world-map registries/connections
+- Duplicate reward guard behavior
+- Main menu, profile-backed Creator Mode unlock, and Continue flow
+- Custom puzzle event validation/runtime
+- Interactive custom battle and archive battle flow
+- Browser editor import and validation support
+
+GitHub Actions runs:
+
+```bash
+mvn -B test package
+```
+
+---
+
+## 15. 1.0 Release Status
+
+The 1.0 release completes the previously unfinished systems:
+
+- Main menu with New Game, Continue, Custom Chapter, Legacy Boss Archive, and Quit.
+- Profile persistence in `saves/profile.json` for Creator Mode and cycle-broken state.
+- Save schema versioning and active custom battle snapshot fields.
+- Interactive custom battle commands: `attack`, `defend`, `roll`, `use <item>`, `status`, `flee`.
+- Legacy Boss Archive list/info/delete/select and multi-boss gauntlets.
+- Custom JSON puzzle events with `answer`, `maxAttempts`, `onSolved`, `onFailed`, and optional `skip`.
+- Exportable story text resources under `src/main/resources/story/en/story-text.properties`.
+- Visual editor JSON import and browser-side validation using Java-aligned error codes.
+
+---
+
+## 16. Extension Points
+
+- Add a mini-game by implementing `MiniGameModule` and `MiniGameSession`.
+- Add a puzzle by implementing `Puzzle` and registering it in `PuzzleEngine`.
+- Add a final ending by extending `FinalChoiceType` and `FinalChoiceResolver`.
+- Add custom chapter features by expanding `CustomEventConfig` and `CustomChapterService`.
+- Add new items by registering them in `ItemRegistry.defaults()`.
+
+---
+
+## 17. Save / Load
+
+The game supports JSON save files under:
+
+```text
+saves/
+```
+
+Commands:
+
+```text
+save <id>
+load <id>
+saves
+reset
+```
+
+The save snapshot includes:
+
+- Current room ID
+- Player HP
+- Inventory
+- Player statuses
+- World flags and counters
+- Current `GamePhase`
+- Active custom battle enemy and HP
+- Permanent profile unlocks in `profile.json`
+
+---
+
+## 18. Implemented Infrastructure Checklist
+
+Implemented support modules:
+
+- `GamePhase`: `MAIN_MENU`, `EXPLORE`, `CUSTOM`, `CUSTOM_PUZZLE`, `MINIGAME`, `BATTLE`, `CUSTOM_BATTLE`, `FINAL_CHOICE`, `LEGACY_BOSS_ARCHIVE`, `GAME_OVER`.
+- `FlagRegistry`: central constants for important world-state flags.
+- `ItemRegistry`: central item catalog for key items, materials, clues, and rewards.
+- `CraftingRecipe`: recipe model used by `CraftingSystem`.
+- `PuzzleRegistry`: duplicate-safe puzzle registration.
+- `SaveService`: JSON save/load/list/reset.
+- Contextual help for mini-game and final-choice states.
+- Inventory duplicate guard to avoid repeated key-item rewards.
