@@ -1,7 +1,12 @@
-# 忽略以下目录中的所有子目录及文件
-/target/*
-/.idea/*
-
-# 忽略以下文件
-*.iml
-.DS_Store
+.vscode/
+.idea/
+backend-old/
+frontend-old/
+.env
+*.pyc
+__pycache__/
+node_modules/
+dist/
+dev.txt
+old_frontend/
+*.zip
