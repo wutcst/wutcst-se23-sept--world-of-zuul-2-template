@@ -1,6 +1,6 @@
 function EndingPanel({ snapshot, assets, loading, onAction }) {
   const ending = snapshot.ending
-  const bg = assets[ending?.assetKey] ?? assets['ending.inherited_fate'] ?? assets.fallback
+  const bg = assets[ending?.assetKey] ?? assets['ending.sit_on_throne'] ?? assets.fallback
 
   return (
     <main className="ending-screen" style={{ backgroundImage: `url("${bg}")` }}>
