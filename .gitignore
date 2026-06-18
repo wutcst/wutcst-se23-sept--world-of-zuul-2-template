@@ -1,7 +1,12 @@
 # 忽略以下目录中的所有子目录及文件
 /target/*
-/.idea/*
+/.idea
 
 # 忽略以下文件
 *.iml
 .DS_Store
+/.vscode
+/data/saves/
+backend-dev.log
+frontend/frontend-dev.log
+/.codex-run-logs/
