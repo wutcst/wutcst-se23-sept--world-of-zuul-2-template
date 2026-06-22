@@ -5,3 +5,16 @@
 # 忽略以下文件
 *.iml
 .DS_Store
+hs_err_pid*.log
+replay_pid*.log
+game.log
+*.log
+/saves/*.sav
+/elements/
+*.tmp.*
+CLAUDE.md
+# 实验报告（草稿阶段不上传）
+REPORT.md
+软件工程实践2-报告模板2026.docx
+/启动.bat
+REPORT.docx
