@@ -1,92 +1,400 @@
-/**
- * 该类是“World-of-Zuul”应用程序的主类。
- * 《World of Zuul》是一款简单的文本冒险游戏。用户可以在一些房间组成的迷宫中探险。
- * 你们可以通过扩展该游戏的功能使它更有趣!.
- *
- * 如果想开始执行这个游戏，用户需要创建Game类的一个实例并调用“play”方法。
- *
- * Game类的实例将创建并初始化所有其他类:它创建所有房间，并将它们连接成迷宫；它创建解析器
- * 接收用户输入，并将用户输入转换成命令后开始运行游戏。
- *
- * @author  Michael Kölling and David J. Barnes
- * @version 1.0
- */
 package cn.edu.whut.sept.zuul;
 
-public class Game
-{
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Stack;
+import java.sql.SQLException;
+
+public class Game {
     private Parser parser;
     private Room currentRoom;
+    private Stack<Room> roomHistory;
+    private Player player;
+    private PlayerRecord loggedInProfile;
+    private final PlayerRepository playerRepository;
+    private final SaveService saveService;
+    private final DatabaseManager databaseManager;
+    private final Map<String, Room> roomsByDescription = new HashMap<>();
+    private String startRoomDescription;
+    private int hp = 100; // 任务2：生命值初始值
+    private int score = 0;
+    private boolean victory = false; // 任务3：胜利标志
+    private final Map<String, String> questProgress = new HashMap<>();
 
-    public Game()
-    {
-        createRooms();
-        parser = new Parser();
+    public Game(DatabaseManager databaseManager) {
+        this.databaseManager = databaseManager;
+        this.playerRepository = new PlayerRepository(databaseManager);
+        SaveRepository saveRepository = new SaveRepository(databaseManager);
+        this.saveService = new SaveService(saveRepository);
+        try {
+            WorldDataRepository worldDataRepository = new WorldDataRepository(databaseManager);
+            worldDataRepository.seedDefaultWorldIfEmpty();
+            WorldLoadResult world = worldDataRepository.loadWorld();
+            roomsByDescription.putAll(world.getRoomsByDescription());
+            currentRoom = world.getStartRoom();
+            startRoomDescription = currentRoom.getShortDescription();
+            populateNPCs();
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to load game world from database.", e);
+        }
+        parser = new Parser(playerRepository, saveService);
+        roomHistory = new Stack<>();
+        player = new Player("Adventurer", 10);
+        initializeQuestProgress();
     }
 
-    private void createRooms()
+    private void initializeQuestProgress()
     {
-        Room outside, theater, pub, lab, office;
-
-        // create the rooms
-        outside = new Room("outside the main entrance of the university");
-        theater = new Room("in a lecture theater");
-        pub = new Room("in the campus pub");
-        lab = new Room("in a computing lab");
-        office = new Room("in the computing admin office");
-
-        // initialise room exits
-        outside.setExit("east", theater);
-        outside.setExit("south", lab);
-        outside.setExit("west", pub);
-
-        theater.setExit("west", outside);
-
-        pub.setExit("east", outside);
-
-        lab.setExit("north", outside);
-        lab.setExit("east", office);
-
-        office.setExit("west", lab);
-
-        currentRoom = outside;  // start game outside
+        questProgress.clear();
+        questProgress.put("main_quest", "started");
+        questProgress.put("side_quest_cookie", "not_started");
     }
 
-    public void play()
+
+    private void populateNPCs()
     {
+        Room outside = findRoomByDescription("outside the main entrance of the university");
+        Room theater = findRoomByDescription("in a lecture theater");
+        Room pub = findRoomByDescription("in the campus pub");
+        Room lab = findRoomByDescription("in a computing lab");
+        Room office = findRoomByDescription("in the computing admin office");
+        Room teleport = findRoomByDescription("in a mysterious teleport chamber");
+
+        if (outside != null) {
+            outside.addNPC(new NPC("guard",
+                    "欢迎来到武理校园！听说计算实验室里丢失了重要资料(task_item)，"
+                            + "找到它并带回正门就算完成任务。向南进入实验室看看吧。"));
+        }
+        if (theater != null) {
+            theater.addNPC(new NPC("lecturer",
+                    "上课请保持安静。有人看到实验室的门昨晚没关好吗？"
+                            + "管理员 office 那边也许有更多线索。"));
+        }
+        if (pub != null) {
+            pub.addNPC(new NPC("bartender",
+                    "Welcome to the campus pub! 需要力量就试试 magic cookie，"
+                            + "它能永久提升你的负重上限。east 方向可以回到正门。"));
+        }
+        if (lab != null) {
+            lab.addNPC(new NPC("student",
+                    "我在找 task_item，那是提交实训报告的关键文件！"
+                            + "拿到后记得带回 outside 才算真正完成使命。"));
+        }
+        if (office != null) {
+            office.addNPC(new NPC("admin",
+                    "Please keep the computing lab tidy. "
+                            + "Office hours are 9 to 5. 如需存档，请先 login 登录，再使用 save 命令。"));
+        }
+        if (teleport != null) {
+            teleport.addNPC(new NPC("oracle",
+                    "进入此 chamber 者，将被随机传送到校园某处。"
+                            + "祝你好运，冒险者。"));
+        }
+    }
+
+    public Room findRoomByDescription(String roomDescription)
+    {
+        return roomsByDescription.get(roomDescription);
+    }
+
+    public GameSnapshot createSnapshot()
+    {
+        GameSnapshot snapshot = new GameSnapshot();
+        snapshot.setCurrentRoomName(currentRoom.getShortDescription());
+        snapshot.setScore(score);
+        snapshot.setHealth(hp);
+        snapshot.setMaxWeight(player.getMaxWeight());
+        snapshot.setCurrentWeight(player.getCurrentWeight());
+        snapshot.setVictory(victory);
+        snapshot.setInventoryItems(copyInventoryItems(player.getInventoryItems()));
+        snapshot.setRoomItems(collectRoomItemSnapshots());
+        snapshot.setQuestProgress(new HashMap<>(questProgress));
+        return snapshot;
+    }
+
+    public void applySnapshot(GameSaveRecord saveRecord) throws SaveException
+    {
+        Room targetRoom = findRoomByDescription(saveRecord.getCurrentRoomName());
+        if (targetRoom == null) {
+            throw new SaveException("存档中的房间不存在：" + saveRecord.getCurrentRoomName());
+        }
+
+        restoreRoomItems(saveRecord.getRoomItems());
+
+        this.currentRoom = targetRoom;
+        this.roomHistory.clear();
+        this.hp = saveRecord.getHealth();
+        this.score = saveRecord.getScore();
+        this.victory = saveRecord.isVictory();
+        this.questProgress.clear();
+        if (saveRecord.getQuestProgress().isEmpty()) {
+            initializeQuestProgress();
+        } else {
+            this.questProgress.putAll(saveRecord.getQuestProgress());
+        }
+        player.replaceInventory(
+                copyInventoryItems(saveRecord.getInventoryItems()),
+                saveRecord.getMaxWeight(),
+                saveRecord.getCurrentWeight()
+        );
+    }
+
+    private List<RoomItemSnapshot> collectRoomItemSnapshots()
+    {
+        List<RoomItemSnapshot> roomItems = new ArrayList<>();
+        for (Room room : roomsByDescription.values()) {
+            for (Item item : room.getItems()) {
+                roomItems.add(new RoomItemSnapshot(
+                        room.getShortDescription(),
+                        item.getDescription(),
+                        item.getWeight()
+                ));
+            }
+        }
+        return roomItems;
+    }
+
+    private void restoreRoomItems(List<RoomItemSnapshot> roomItems)
+    {
+        for (Room room : roomsByDescription.values()) {
+            room.clearItems();
+        }
+
+        if (roomItems == null) {
+            return;
+        }
+
+        for (RoomItemSnapshot roomItem : roomItems) {
+            Room room = findRoomByDescription(roomItem.getRoomName());
+            if (room != null) {
+                room.addItem(new Item(roomItem.getItemName(), roomItem.getWeight()));
+            }
+        }
+    }
+
+    public void updateQuestProgress(String questKey, String progressValue)
+    {
+        questProgress.put(questKey, progressValue);
+    }
+
+    public String getQuestProgressValue(String questKey)
+    {
+        return questProgress.get(questKey);
+    }
+
+    public void addScore(int points)
+    {
+        this.score += points;
+    }
+
+    private List<Item> copyInventoryItems(List<Item> items)
+    {
+        List<Item> copiedItems = new ArrayList<>();
+        for (Item item : items) {
+            copiedItems.add(new Item(item.getDescription(), item.getWeight()));
+        }
+        return copiedItems;
+    }
+
+
+    public void play() {
         printWelcome();
 
-        // Enter the main command loop.  Here we repeatedly read commands and
-        // execute them until the game is over.
-
         boolean finished = false;
-        while (! finished) {
+        while (!finished) {
+            // 任务3：每次循环检查胜利条件
+            if (checkVictory()) {
+                System.out.println("=== 恭喜你！你完成了任务，游戏胜利！ ===");
+                System.out.println("剧情文本：你带着 task_item 回到了大学正门，成功拯救了校园网络系统！");
+                System.out.println("最终分数：" + score + "，最终生命值：" + hp);
+                finished = true;
+                continue;
+            }
+
             Command command = parser.getCommand();
-            if(command == null) {
+            if (command == null) {
                 System.out.println("I don't understand...");
             } else {
                 finished = command.execute(this);
             }
+
+            // 任务2：如果HP为0，游戏结束
+            if (hp <= 0) {
+                System.out.println("你的生命值耗尽，游戏结束！");
+                finished = true;
+            }
+        }
+        System.out.println("Thank you for playing. Good bye.");
+    }
+
+    // 任务1：弹出上一个房间
+    public Room popLastRoom() {
+        if (roomHistory.isEmpty()) {
+            return null;
+        }
+        return roomHistory.pop();
+    }
+
+    // 任务1：更新GoCommand逻辑（移动时压栈）
+    public void moveToRoom(Room nextRoom) {
+        if (currentRoom != nextRoom) {
+            roomHistory.push(currentRoom); // 压入当前房间到栈
+            currentRoom = nextRoom;
+        }
+    }
+
+    // 胜利条件：必须将 task_item 放入 outside 的提交箱中
+    public boolean checkVictory() {
+        if (victory) {
+            return true;
         }
 
-        System.out.println("Thank you for playing.  Good bye.");
+        Room startRoom = findRoomByDescription(startRoomDescription);
+        if (startRoom == null) {
+            return false;
+        }
+
+        // 只有当 task_item 被放入了 outside 房间（提交箱）才触发胜利
+        if (hasItemInRoom(startRoom, "task_item")) {
+            victory = true;
+            questProgress.put("main_quest", "completed");
+            System.out.println("=== 恭喜！task_item 已成功提交！ ===");
+            return true;
+        }
+        return false;
     }
 
-    private void printWelcome()
-    {
-        System.out.println();
-        System.out.println("Welcome to the World of Zuul!");
-        System.out.println("World of Zuul is a new, incredibly boring adventure game.");
-        System.out.println("Type 'help' if you need help.");
-        System.out.println();
-        System.out.println(currentRoom.getLongDescription());
+    private boolean hasItemInRoom(Room room, String itemName) {
+        for (Item item : room.getItems()) {
+            if (item.getDescription().equals(itemName)) {
+                return true;
+            }
+        }
+        return false;
     }
+
+    private boolean hasItemInInventory(String itemName)
+    {
+        for (Item item : player.getInventoryItems()) {
+            if (item.getDescription().equals(itemName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+    public Player getPlayer() {
+        return player;
+    }
+
+    public PlayerRecord getLoggedInProfile() {
+        return loggedInProfile;
+    }
+
+    public boolean isLoggedIn() {
+        return loggedInProfile != null;
+    }
+
+    public void applyPlayerLogin(PlayerLoginResult loginResult) {
+        this.loggedInProfile = loginResult.getPlayer();
+        this.player.setName(loginResult.getPlayer().getName());
+
+        if (loginResult.isNewlyCreated()) {
+            System.out.println("欢迎新玩家 " + loginResult.getPlayer().getName()
+                    + "！玩家档案已创建并登录成功。");
+            resetWorld();
+        } else {
+            System.out.println("欢迎回来，" + loginResult.getPlayer().getName() + "！登录成功。");
+        }
+        System.out.println("玩家 ID：" + loginResult.getPlayer().getId());
+    }
+
+    public void resetWorld() {
+        try {
+            WorldDataRepository worldDataRepository = new WorldDataRepository(databaseManager);
+            worldDataRepository.seedDefaultWorldIfEmpty();
+            WorldLoadResult world = worldDataRepository.loadWorld();
+            roomsByDescription.clear();
+            roomsByDescription.putAll(world.getRoomsByDescription());
+            currentRoom = world.getStartRoom();
+            startRoomDescription = currentRoom.getShortDescription();
+            populateNPCs();
+        } catch (SQLException e) {
+            System.err.println("Failed to reload world: " + e.getMessage());
+        }
+        roomHistory.clear();
+        hp = 100;
+        score = 0;
+        victory = false;
+        player.clearInventory();
+        player.setMaxWeight(10);
+        initializeQuestProgress();
+    }
+
+    public SaveService getSaveService() {
+        return saveService;
+    }
+
+    public PlayerRepository getPlayerRepository() {
+        return playerRepository;
+    }
+
+    public int getScore() {
+        return score;
+    }
+
+    public void setScore(int score) {
+        this.score = score;
+    }
+
+    public boolean isVictory() {
+        return victory;
+    }
+
+    public void setVictory(boolean victory) {
+        this.victory = victory;
+    }
+
+    public int getHp() {
+        return hp;
+    }
+
+    public void setHp(int hp) {
+        this.hp = hp;
+    }
+
 
     public Room getCurrentRoom() {
         return currentRoom;
     }
 
-    public void setCurrentRoom(Room room){
+    public void setCurrentRoom(Room room) {
         this.currentRoom = room;
+    }
+
+    private void printWelcome() {
+        System.out.println();
+        System.out.println("Welcome to the World of Zuul!");
+        System.out.println("=== 校园冒险任务 ===");
+        System.out.println("目标：前往 computing lab 找到 task_item，再带回正门(outside) 完成使命。");
+        System.out.println("支线：在 pub 找到 cookie 并 eat cookie，可提升负重上限。");
+        System.out.println("提示：使用 talk <NPC名> 与 NPC 对话获取线索。");
+        System.out.println();
+        System.out.println("Type 'help' if you need help.");
+        System.out.println("Type 'login <username>' to create or load your player profile.");
+        System.out.println("Type 'save/load/saves/delete-save <saveName>' to manage game saves.");
+        System.out.println("当前生命值：" + hp + "，当前分数：" + score);
+        System.out.println("任务进度：" + formatQuestProgress());
+        System.out.println();
+        System.out.println(currentRoom.getLongDescription());
+    }
+
+    public String formatQuestProgress()
+    {
+        return "主线=" + questProgress.getOrDefault("main_quest", "unknown")
+                + "，支线(cookie)=" + questProgress.getOrDefault("side_quest_cookie", "unknown");
     }
 }
