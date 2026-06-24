@@ -1,0 +1,48 @@
+# Chronicle of the Lost Realms — CI
+# 每次 push / PR 自动执行代码规范检查、编译、88 项测试和打包
+
+name: Java CI
+
+on:
+  push:
+    branches: [master, 'feature/**']
+  pull_request:
+    branches: [master]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          java-version: '8'
+          distribution: 'temurin'
+
+      - name: Cache Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+
+      - name: Compile
+        run: mvn compile -B
+
+      - name: Checkstyle
+        run: mvn checkstyle:check -B
+
+      - name: Test
+        run: mvn test -B
+
+      - name: Package JAR
+        run: mvn package -B -DskipTests
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lost-realms
+          path: target/*.jar
